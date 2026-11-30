@@ -9,7 +9,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "vercel-build": "node scripts/copy-maplibre-worker.mjs && prisma generate && prisma migrate deploy && next build",
+    "vercel-build": "node scripts/copy-maplibre-worker.mjs && prisma generate && node scripts/recover-failed-migration.mjs && prisma migrate deploy && next build",
     "postinstall": "prisma generate && node scripts/copy-maplibre-worker.mjs",
     "seed": "prisma db seed",
     "typecheck": "tsc --noEmit",

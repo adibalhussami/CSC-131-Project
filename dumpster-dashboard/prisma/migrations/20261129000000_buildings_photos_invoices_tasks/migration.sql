@@ -19,7 +19,10 @@ CREATE TABLE "removed_building" (
 );
 
 -- CreateTable
-CREATE TABLE "pickup_photo" (
+-- A database that ran the survey-photos branch already has this table, with a
+-- "contentType" column and one photo per pickup. Reuse it (keeping its photos)
+-- and convert it to this shape: "mimeType", several photos per pickup.
+CREATE TABLE IF NOT EXISTS "pickup_photo" (
     "id" SERIAL NOT NULL,
     "recordId" INTEGER NOT NULL,
     "mimeType" TEXT NOT NULL,
@@ -28,6 +31,17 @@ CREATE TABLE "pickup_photo" (
 
     CONSTRAINT "pickup_photo_pkey" PRIMARY KEY ("id")
 );
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+             WHERE table_schema = current_schema() AND table_name = 'pickup_photo' AND column_name = 'contentType') THEN
+    ALTER TABLE "pickup_photo" RENAME COLUMN "contentType" TO "mimeType";
+  END IF;
+END $$;
+
+DROP INDEX IF EXISTS "pickup_photo_recordId_key";
+ALTER TABLE "pickup_photo" DROP CONSTRAINT IF EXISTS "pickup_photo_recordId_fkey";
 
 -- CreateTable
 CREATE TABLE "invoice" (

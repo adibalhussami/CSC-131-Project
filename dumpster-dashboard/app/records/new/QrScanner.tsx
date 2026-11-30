@@ -15,7 +15,7 @@ function binFromQr(text: string) {
   return BIN_CODE.test(raw) ? raw : null;
 }
 
-export default function QrScanner() {
+export default function QrScanner({ label = "Scan bin QR code", secondary = false }: { label?: string; secondary?: boolean }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -84,7 +84,7 @@ export default function QrScanner() {
 
   return (
     <>
-      <button className="btn scan-btn" type="button" onClick={() => setOpen(true)}>Scan Bin QR Code</button>
+      <button className={secondary ? "btn btn-secondary scan-btn" : "btn scan-btn"} type="button" onClick={() => setOpen(true)}>{label}</button>
       {open && (
         <div className="scanner-overlay" role="dialog" aria-label="Scan a bin QR code">
           <div className="scanner-panel">

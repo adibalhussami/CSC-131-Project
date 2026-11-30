@@ -1,0 +1,508 @@
+/* Pickup Records table (search, sorting, paging, bulk delete), a record's
+   detail page, and the bin list. Colors come only from the theme variables. */
+
+/* --- Toolbar: quick search + import/export --- */
+
+.records-toolbar {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.records-toolbar-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-left: auto;
+}
+
+.records-import {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.records-export-count {
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    opacity: 0.85;
+}
+
+.records-search {
+    align-items: center;
+    display: flex;
+    flex: 1 1 320px;
+    gap: 8px;
+    max-width: 520px;
+}
+
+.records-search input[type="search"] {
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    flex: 1 1 auto;
+    font: inherit;
+    min-width: 0;
+    padding: 8px 10px;
+}
+
+.records-search input[type="search"]:focus {
+    border-color: var(--accent);
+    outline: 2px solid var(--accent-soft);
+}
+
+.records-search .btn {
+    padding: 8px 14px;
+}
+
+.records-search-clear {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+/* --- Table card --- */
+
+.records-card {
+    padding: 0;
+}
+
+.records-card-head {
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    justify-content: space-between;
+    min-height: 32px;
+    padding: 12px 16px;
+}
+
+.records-summary {
+    color: var(--muted);
+    font-size: 0.88rem;
+    font-variant-numeric: tabular-nums;
+    margin: 0;
+}
+
+.records-summary b {
+    color: var(--text);
+}
+
+.records-card table th,
+.records-card table td {
+    padding-left: 12px;
+    padding-right: 12px;
+}
+
+.records-card table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.records-card .records-empty {
+    padding: 40px 16px;
+}
+
+.records-empty p {
+    margin: 0 0 6px;
+}
+
+.records-empty .btn {
+    margin-top: 10px;
+}
+
+/* --- Sortable headers --- */
+
+th .sort-link {
+    align-items: center;
+    color: inherit;
+    display: inline-flex;
+    gap: 4px;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+th .sort-link:hover,
+th .sort-link:focus-visible,
+th .sort-link.sort-active {
+    color: var(--text);
+}
+
+.sort-icon {
+    font-size: 0.7em;
+    opacity: 0.45;
+}
+
+.sort-active .sort-icon {
+    color: var(--accent);
+    opacity: 1;
+}
+
+/* --- Row selection and whole-row links --- */
+
+.col-check {
+    width: 1%;
+}
+
+.row-check {
+    accent-color: var(--accent);
+    cursor: pointer;
+    height: 16px;
+    margin: 0;
+    width: 16px;
+}
+
+.records-table-linked tbody tr {
+    position: relative;
+}
+
+.records-table-linked tbody tr:hover {
+    background: var(--card-hover);
+}
+
+.records-table-linked tbody tr.needs-attention:hover {
+    background: var(--red-bg);
+    box-shadow: inset 3px 0 0 var(--red);
+}
+
+.records-table-linked tbody tr:has(.row-check:checked) {
+    background: var(--accent-soft);
+}
+
+.row-link {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+/* Stretches the date link over the whole row; the checkbox and photo links sit above it. */
+.row-link::after {
+    content: "";
+    inset: 0;
+    position: absolute;
+}
+
+.row-link:focus-visible {
+    outline: none;
+}
+
+.row-link:focus-visible::after {
+    border-radius: 4px;
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.records-table-linked .col-check,
+.records-table-linked .record-thumbs a {
+    position: relative;
+    z-index: 1;
+}
+
+/* --- Bulk delete --- */
+
+.bulk-bar {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 0.85rem;
+    gap: 8px 12px;
+    margin: 0;
+}
+
+.bulk-count {
+    color: var(--muted);
+}
+
+.bulk-bar-active .bulk-count {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.bulk-confirm {
+    align-items: center;
+    color: var(--muted);
+    cursor: pointer;
+    display: inline-flex;
+    gap: 6px;
+}
+
+.bulk-confirm input {
+    accent-color: var(--red);
+}
+
+/* --- Pagination --- */
+
+.pager {
+    align-items: center;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+    justify-content: space-between;
+    padding: 12px 16px;
+}
+
+.pager-pages,
+.pager-size {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.pager-size > span {
+    color: var(--muted);
+    font-size: 0.82rem;
+    margin-right: 4px;
+}
+
+.pager-btn {
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    min-width: 32px;
+    padding: 5px 9px;
+    text-align: center;
+    text-decoration: none;
+}
+
+a.pager-btn:hover {
+    background: var(--card-hover);
+    border-color: var(--border);
+}
+
+.pager-current,
+a.pager-current:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+    font-weight: 700;
+}
+
+.pager-disabled {
+    color: var(--muted);
+    opacity: 0.5;
+}
+
+.pager-gap {
+    color: var(--muted);
+    padding: 0 4px;
+}
+
+/* --- Record detail page --- */
+
+.record-detail {
+    max-width: 1100px;
+}
+
+.record-back {
+    color: var(--muted);
+    display: inline-block;
+    font-size: 0.88rem;
+    margin-bottom: 12px;
+    text-decoration: none;
+}
+
+.record-back:hover {
+    color: var(--accent);
+}
+
+.record-head {
+    align-items: flex-start;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+
+.record-head .page-title {
+    margin: 0;
+}
+
+.record-eyebrow {
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    margin: 0 0 4px;
+    text-transform: uppercase;
+}
+
+.record-when {
+    color: var(--muted);
+    margin: 4px 0 0;
+}
+
+.record-head-status {
+    align-items: center;
+    display: flex;
+    gap: 10px;
+}
+
+.record-fullness {
+    font-size: 2rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+}
+
+.record-grid {
+    display: grid;
+    gap: 20px;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    margin-bottom: 20px;
+}
+
+.record-section {
+    margin-bottom: 20px;
+}
+
+.record-grid .record-section {
+    margin-bottom: 0;
+}
+
+.record-section h2 {
+    align-items: center;
+    display: flex;
+    font-size: 1rem;
+    gap: 8px;
+    margin: 0 0 14px;
+}
+
+.record-count {
+    background: var(--accent-soft);
+    border-radius: 999px;
+    color: var(--accent);
+    font-size: 0.75rem;
+    padding: 1px 8px;
+}
+
+.record-facts {
+    display: grid;
+    gap: 10px 16px;
+    grid-template-columns: minmax(110px, max-content) 1fr;
+    margin: 0;
+}
+
+.record-facts dt {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.record-facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.record-links {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.record-comments {
+    white-space: pre-wrap;
+}
+
+.record-photos {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+
+.record-photos img {
+    aspect-ratio: 4 / 3;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: block;
+    object-fit: cover;
+    width: 100%;
+}
+
+.record-nearby {
+    list-style: none;
+    margin: 0 0 12px;
+    padding: 0;
+}
+
+.record-nearby li {
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 8px 0;
+}
+
+.record-nearby li .cell-sub {
+    display: inline;
+    flex: 1 1 auto;
+    margin: 0;
+}
+
+.record-nearby-status {
+    font-variant-numeric: tabular-nums;
+}
+
+.record-more {
+    font-size: 0.88rem;
+}
+
+.record-danger {
+    border-color: var(--red-bg);
+}
+
+.record-danger > .cell-sub {
+    margin: -6px 0 12px;
+}
+
+/* --- Phones: the table scrolls sideways inside its card (globals.css) --- */
+
+@media (max-width: 700px) {
+    .records-search {
+        max-width: none;
+    }
+
+    .records-toolbar-actions {
+        margin-left: 0;
+    }
+
+    .records-card table {
+        min-width: 760px;
+    }
+
+    .pager {
+        justify-content: center;
+    }
+
+    .record-facts {
+        grid-template-columns: 1fr;
+        gap: 2px;
+    }
+
+    .record-facts dd {
+        margin-bottom: 10px;
+    }
+}
+
+.record-followups {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.record-followups li {
+    border-bottom: 1px solid var(--border);
+    padding: 8px 0;
+}
+
+.record-followups li:last-child {
+    border-bottom: 0;
+}

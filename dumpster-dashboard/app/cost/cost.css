@@ -1,0 +1,315 @@
+/* --- Cost page --- */
+
+.cost-building-bar {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+}
+
+.cost-building-bar label {
+    font-size: 0.85rem;
+}
+
+.cost-building-bar select {
+    font-size: 1rem;
+    max-width: 100%;
+    min-width: min(280px, 100%);
+}
+
+.cost-callout {
+    border-left: 4px solid var(--accent);
+    line-height: 1.5;
+    margin: 0 0 20px;
+}
+
+.cost-section-head {
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    justify-content: space-between;
+}
+
+.cost-section-head h2,
+.cost-compare-card h2 {
+    font-size: 1.02rem;
+    margin: 0;
+}
+
+.cost-help {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin: 6px 0 12px;
+}
+
+.cost-rank-card,
+.cost-compare-card,
+.cost-invoices {
+    margin-bottom: 24px;
+}
+
+.cost-compare-card form {
+    margin: 12px 0;
+}
+
+.cost-compare-verdict {
+    margin: 0 0 12px;
+}
+
+.cost-compare {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.cost-compare-col {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: grid;
+    gap: 6px 12px;
+    grid-template-columns: auto 1fr;
+    margin: 0;
+    padding: 12px 14px;
+}
+
+.cost-compare-col dt {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.cost-compare-col dd {
+    font-weight: 600;
+    margin: 0;
+    text-align: right;
+}
+
+.cost-compare-col dt.cost-compare-name {
+    color: var(--text);
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.cost-compare-col small {
+    color: var(--muted);
+    font-weight: 400;
+}
+
+.cost-invoice-add {
+    margin-bottom: 14px;
+}
+
+.cost-invoice-add summary {
+    list-style: none;
+}
+
+.cost-invoice-add summary::-webkit-details-marker {
+    display: none;
+}
+
+form.record-form.cost-invoice-form {
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    margin-top: 12px;
+    max-width: none;
+}
+
+.cost-invoice-notes {
+    grid-column: 1 / -1;
+}
+
+.cost-invoice-submit {
+    align-self: end;
+}
+
+.cost-invoice-totals h3 {
+    font-size: 0.95rem;
+    margin: 18px 0 8px;
+}
+
+.cost-invoice-totals ul {
+    display: grid;
+    gap: 6px 18px;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.cost-invoice-totals li {
+    align-items: baseline;
+    display: flex;
+    gap: 8px;
+}
+
+.cost-invoice-totals li span {
+    flex: 1;
+}
+
+.cost-invoice-totals small {
+    color: var(--muted);
+}
+
+/* Wide tables turn into labelled stacks on phones instead of scrolling sideways. */
+@media (max-width: 700px) {
+    .stack-table thead {
+        display: none;
+    }
+
+    .stack-table tr {
+        border-bottom: 1px solid var(--border);
+        display: block;
+        padding: 8px 0;
+    }
+
+    .stack-table td {
+        border: 0;
+        display: block;
+        padding: 3px 0;
+    }
+
+    .stack-table td[data-label]::before {
+        color: var(--muted);
+        content: attr(data-label) ": ";
+        font-size: 0.8rem;
+    }
+}
+
+/* --- Finance view: KPIs, variance, ranked table --- */
+
+.num {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.num-good { color: var(--green); }
+.num-bad { color: var(--red); }
+.num-warn { color: var(--yellow); }
+.num-neutral { color: var(--muted); }
+
+.cost-kpis .scorecard .value {
+    font-variant-numeric: tabular-nums;
+}
+
+.cost-variance {
+    margin-bottom: 24px;
+}
+
+.cost-variance h2 {
+    font-size: 1.02rem;
+    margin: 0;
+}
+
+.variance-pill {
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 3px 10px;
+}
+
+.variance-pill.delta-good { background: var(--green-bg); color: var(--green); }
+.variance-pill.delta-bad { background: var(--red-bg); color: var(--red); }
+.variance-pill.delta-neutral { background: var(--none-bg); color: var(--muted); }
+
+.variance-grid {
+    display: grid;
+    gap: 14px 24px;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    margin: 14px 0 4px;
+}
+
+.variance-figure {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.variance-figure .label {
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.variance-figure b {
+    font-size: 1.5rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.variance-figure small {
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.variance-diff.num-neutral b { color: var(--text); }
+
+.variance-bar,
+.share-bar {
+    background: var(--chart-grid);
+    border-radius: 999px;
+    height: 8px;
+    overflow: hidden;
+}
+
+.variance-bar > span,
+.share-bar > span {
+    border-radius: 999px;
+    display: block;
+    height: 100%;
+    min-width: 2px;
+}
+
+.variance-est { background: var(--accent); }
+.variance-inv { background: var(--green); }
+.share-bar > span { background: var(--accent); }
+
+.cost-rank-table td,
+.cost-rank-table th {
+    vertical-align: middle;
+}
+
+.cost-rank-table td small {
+    color: inherit;
+    opacity: 0.8;
+}
+
+.cost-rank-table tr.is-selected td {
+    background: var(--accent-soft);
+}
+
+.share-cell {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+    min-width: 140px;
+}
+
+.share-cell .share-bar {
+    flex: 1;
+}
+
+.share-cell .num {
+    min-width: 44px;
+}
+
+.cost-detail-table tfoot th,
+.cost-detail-table tfoot td {
+    border-top: 2px solid var(--border-strong);
+    font-weight: 700;
+}
+
+@media (max-width: 700px) {
+    .stack-table td.num {
+        text-align: left;
+    }
+
+    .cost-detail-table tfoot tr {
+        display: block;
+    }
+
+    .cost-detail-table tfoot th,
+    .cost-detail-table tfoot td {
+        border-top: 0;
+        display: block;
+    }
+}

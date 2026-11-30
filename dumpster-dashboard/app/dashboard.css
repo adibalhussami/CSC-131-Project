@@ -1,0 +1,187 @@
+/* --- Filter bar: date presets and active range (shared by every page that uses FilterBar) --- */
+
+.filter-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.filter-wrap .filter-bar {
+    margin-bottom: 0;
+}
+
+.filter-presets {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+}
+
+.segmented {
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 3px;
+}
+
+.segmented a {
+    border-radius: 7px;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 5px 11px;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.segmented a:hover {
+    background: var(--card-hover);
+    color: var(--text);
+}
+
+.segmented a.active {
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+.segmented a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.filter-range {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin: 0;
+}
+
+.filter-range b {
+    color: var(--text);
+}
+
+.map-page .filter-wrap {
+    gap: 8px;
+    margin: 0;
+}
+
+/* --- Dashboard --- */
+
+.dash-period b {
+    color: var(--text);
+}
+
+/* Period-over-period change under each KPI. */
+.kpi-delta {
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 0.8rem;
+    gap: 2px 6px;
+    margin-top: 2px;
+}
+
+.kpi-delta-change {
+    border-radius: 999px;
+    font-weight: 700;
+    padding: 1px 8px;
+    white-space: nowrap;
+}
+
+.kpi-delta-vs {
+    color: var(--muted);
+}
+
+.delta-good .kpi-delta-change {
+    background: var(--green-bg);
+    color: var(--green);
+}
+
+.delta-bad .kpi-delta-change {
+    background: var(--red-bg);
+    color: var(--red);
+}
+
+.delta-neutral .kpi-delta-change {
+    background: var(--none-bg);
+    color: var(--muted);
+}
+
+.delta-none {
+    color: var(--muted);
+    font-style: italic;
+}
+
+.bento .chart-md {
+    min-height: 320px;
+}
+
+/* Waste stream breakdown */
+.stream-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.stream-row {
+    align-items: center;
+    display: flex;
+    gap: 10px;
+}
+
+.stream-row a {
+    color: var(--text);
+    flex: 1;
+    min-width: 0;
+    text-decoration: none;
+}
+
+.stream-row a:hover {
+    text-decoration: underline;
+}
+
+.stream-figure {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.stream-figure small {
+    color: var(--muted);
+    margin-left: 4px;
+}
+
+.stream-swatch {
+    border-radius: 3px;
+    flex: 0 0 10px;
+    height: 10px;
+}
+
+.stream-landfill { background: var(--muted); }
+.stream-recycling { background: var(--accent); }
+.stream-organics { background: var(--green); }
+
+.meter {
+    background: var(--chart-grid);
+    border-radius: 999px;
+    height: 8px;
+    margin: 8px 0 6px;
+    overflow: hidden;
+}
+
+.meter > span {
+    border-radius: 999px;
+    display: block;
+    height: 100%;
+    min-width: 2px;
+}
+
+.stream-meta {
+    color: var(--muted);
+    font-size: 0.8rem;
+}

@@ -21,3 +21,7 @@ export async function getCostRates(): Promise<Record<WasteStream, number>> {
 
 const usdFmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 export const usd = (n: number) => usdFmt.format(n);
+const usdWholeFmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+export const usd0 = (n: number) => usdWholeFmt.format(n); // "$12,340" for headline figures
+export const signedUsd = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${usd(Math.abs(n))}`;
+export const fmtNum = (n: number, digits = 0) => n.toLocaleString("en-US", { maximumFractionDigits: digits });

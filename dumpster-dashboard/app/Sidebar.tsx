@@ -3,6 +3,8 @@
 import { usePathname } from "next/navigation";
 import type { UserRole } from "@prisma/client";
 import { logout } from "./actions";
+import SearchBox from "./SearchBox";
+import BrandMark from "./components/BrandMark";
 
 type IconProps = { className?: string };
 
@@ -65,7 +67,26 @@ function IconCost({ className }: IconProps) {
   );
 }
 
-function IconLogout({ className }: IconProps) {
+function IconCalendar({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2.5" y="4" width="15" height="13.5" rx="2" />
+      <path d="M2.5 8h15M6.5 2.5v3M13.5 2.5v3" />
+      <path d="M6 11.2h1.5M9.25 11.2h1.5M12.5 11.2H14M6 14.2h1.5M9.25 14.2h1.5" />
+    </svg>
+  );
+}
+
+function IconTasks({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2.5" y="2.5" width="15" height="15" rx="2.2" />
+      <path d="M6 7.2l1.4 1.4L10 6M6 12.7l1.4 1.4 2.6-2.6M12 7.5h2.5M12 13h2.5" />
+    </svg>
+  );
+}
+
+export function IconLogout({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
       <path d="M8 17H4.5A1.5 1.5 0 0 1 3 15.5v-11A1.5 1.5 0 0 1 4.5 3H8" />
@@ -75,7 +96,7 @@ function IconLogout({ className }: IconProps) {
   );
 }
 
-function IconPanelHide({ className }: IconProps) {
+export function IconPanelHide({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
       <rect x="2.5" y="3.5" width="15" height="13" rx="2.2" />
@@ -85,7 +106,7 @@ function IconPanelHide({ className }: IconProps) {
   );
 }
 
-function IconSettings({ className }: IconProps) {
+export function IconSettings({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="10" cy="10" r="2.6" />
@@ -94,58 +115,143 @@ function IconSettings({ className }: IconProps) {
   );
 }
 
+function IconShield({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M10 2.8 4 5v4.6c0 3.7 2.6 6.3 6 7.6 3.4-1.3 6-3.9 6-7.6V5l-6-2.2z" />
+      <path d="m7.4 10 1.8 1.8 3.4-3.6" />
+    </svg>
+  );
+}
+
 const STAFF: UserRole[] = ["EMPLOYEE", "ADMIN"];
 const EVERYONE: UserRole[] = ["EMPLOYEE", "ADMIN", "DRIVER"];
+const ADMIN: UserRole[] = ["ADMIN"];
 
-const NAV_ITEMS = [
-  { href: "/", label: "Dashboard", Icon: IconDashboard, roles: STAFF },
-  { href: "/records/new", label: "Log a Pickup", Icon: IconPlus, roles: EVERYONE },
-  { href: "/records", label: "All Records", Icon: IconList, roles: STAFF },
-  { href: "/map", label: "Campus Map", Icon: IconMap, roles: EVERYONE },
-  { href: "/bins", label: "Bins & QR Codes", Icon: IconQr, roles: STAFF },
-  { href: "/cost", label: "Cost", Icon: IconCost, roles: STAFF },
-  { href: "/settings", label: "Settings", Icon: IconSettings, roles: ["ADMIN"] as UserRole[] },
+type NavItem = { href: string; label: string; Icon: (p: IconProps) => React.ReactElement; roles: UserRole[]; title?: string; match?: "prefix" };
+
+// Grouped by what people are trying to do. Each tool lives in exactly one place.
+const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
+  {
+    label: "Overview",
+    items: [
+      { href: "/", label: "Dashboard", Icon: IconDashboard, roles: STAFF },
+      { href: "/map", label: "Campus Map", Icon: IconMap, roles: EVERYONE },
+    ],
+  },
+  {
+    label: "Field work",
+    items: [
+      { href: "/records/new", label: "Log a Pickup", Icon: IconPlus, roles: EVERYONE },
+      { href: "/records", label: "Pickup Records", Icon: IconList, roles: STAFF },
+      // Admins manage bins in the Admin Panel; employees get the read-only list.
+      { href: "/bins", label: "Bins & QR Codes", Icon: IconQr, roles: ["EMPLOYEE"] },
+    ],
+  },
+  {
+    label: "Planning",
+    items: [
+      { href: "/calendar", label: "Calendar", Icon: IconCalendar, roles: STAFF },
+      { href: "/tasks", label: "Tasks", Icon: IconTasks, roles: STAFF },
+    ],
+  },
+  {
+    label: "Reports",
+    items: [
+      { href: "/cost", label: "Cost & Invoices", Icon: IconCost, roles: STAFF },
+    ],
+  },
+  {
+    label: "Admin",
+    items: [
+      { href: "/admin", label: "Admin Panel", title: "Buildings, bins, drivers, cost rates and data", Icon: IconShield, roles: ADMIN, match: "prefix" },
+    ],
+  },
 ];
 
 const ROLE_LABEL: Record<UserRole, string> = { ADMIN: "Admin", EMPLOYEE: "Employee", DRIVER: "Driver" };
+export const roleLabel = (role: UserRole) => ROLE_LABEL[role];
 
-export default function Sidebar({ loggedIn, role, onToggle }: { loggedIn: boolean; role: UserRole | null; onToggle: () => void }) {
+const ADMIN_TABS: Record<string, string> = { buildings: "Buildings", bins: "Bins", drivers: "Drivers", rates: "Cost rates", data: "Data" };
+
+export type PageCrumb = { label: string; href?: string };
+
+// Breadcrumb trail for the top bar, from the same nav table the sidebar uses,
+// so a page only needs a nav entry to get a sensible trail.
+export function pageContext(pathname: string): PageCrumb[] {
+  if (pathname === "/settings") return [{ label: "Account" }, { label: "Settings" }];
+  if (pathname === "/search") return [{ label: "Search" }];
+  let best: { group: string; item: NavItem } | null = null;
+  for (const g of NAV_GROUPS) {
+    for (const item of g.items) {
+      const hit = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href + "/"));
+      if (hit && (!best || item.href.length > best.item.href.length)) best = { group: g.label, item };
+    }
+  }
+  if (!best) return [];
+  const trail: PageCrumb[] = [{ label: best.group }, { label: best.item.label, href: best.item.href }];
+  const rest = pathname.slice(best.item.href.length).split("/").filter(Boolean);
+  if (best.item.href === "/admin" && rest[0] && ADMIN_TABS[rest[0]]) trail.push({ label: ADMIN_TABS[rest[0]] });
+  return trail;
+}
+
+export default function Sidebar({ loggedIn, role, collapsed = false, onToggle }: {
+  loggedIn: boolean; role: UserRole | null; collapsed?: boolean; onToggle: () => void;
+}) {
   const pathname = usePathname();
-  const navItems = NAV_ITEMS.filter(item => role && item.roles.includes(role));
+  const groups = NAV_GROUPS
+    .map(g => ({ ...g, items: g.items.filter(item => role && item.roles.includes(role)) }))
+    .filter(g => g.items.length > 0);
+  const staff = role === "ADMIN" || role === "EMPLOYEE";
+  const isActive = (item: NavItem) => item.match === "prefix" ? pathname === item.href || pathname.startsWith(item.href + "/") : pathname === item.href;
+  // In the icon rail the label is visually hidden, so it becomes the tooltip.
+  const tip = (label: string, title?: string) => collapsed ? label : title;
 
   return (
-    <aside className="app-sidebar">
+    <aside className="app-sidebar" id="app-sidebar" aria-label="Main navigation">
       <div className="app-sidebar-header">
-        <a className="app-brand" href="/">
-          <span className="app-brand-mark">CSC</span>
+        <a className="app-brand" href="/" title={collapsed ? "Campus Waste Dashboard" : undefined}>
+          <BrandMark />
           <span className="app-brand-text">
-            <span className="app-brand-title">Waste Dashboard</span>
-            <span className="app-brand-sub">CSC 131</span>
+            <span className="app-brand-title">Campus Waste</span>
+            <span className="app-brand-sub">Sac State · CSC 131</span>
           </span>
         </a>
-        <button type="button" className="sidebar-hide-btn" onClick={onToggle} aria-label="Hide sidebar">
+        <button type="button" className="sidebar-hide-btn" onClick={onToggle}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
           <IconPanelHide className="nav-icon" />
         </button>
       </div>
 
+      {staff && <SearchBox />}
+
       <nav className="app-nav-links">
-        {navItems.map(({ href, label, Icon }) => {
-          const active = pathname === href;
-          return (
-            <a key={href} href={href} className={active ? "nav-link active" : "nav-link"}>
-              <Icon className="nav-icon" />
-              <span>{label}</span>
-            </a>
-          );
-        })}
+        {groups.map(g => (
+          <div className="nav-group" key={g.label}>
+            {groups.length > 1 && <div className="nav-group-label">{g.label}</div>}
+            {g.items.map(item => {
+              const { href, label, title, Icon } = item;
+              const active = isActive(item);
+              return (
+                <a key={href} href={href} title={tip(label, title)} className={active ? "nav-link active" : "nav-link"} aria-current={active ? "page" : undefined}>
+                  <Icon className="nav-icon" />
+                  <span>{label}</span>
+                </a>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
       <div className="app-sidebar-footer">
         {loggedIn ? (
           <>
-            <div className="sidebar-role-badge">{role ? ROLE_LABEL[role] : ""}</div>
+            <a href="/settings" title={tip("Settings")} className={pathname === "/settings" ? "nav-link active" : "nav-link"} aria-current={pathname === "/settings" ? "page" : undefined}>
+              <IconSettings className="nav-icon" />
+              <span>Settings</span>
+            </a>
             <form action={logout}>
-              <button type="submit" className="nav-link nav-link-button">
+              <button type="submit" className="nav-link nav-link-button" title={tip("Log Out")}>
                 <IconLogout className="nav-icon" />
                 <span>Log Out</span>
               </button>
@@ -153,11 +259,11 @@ export default function Sidebar({ loggedIn, role, onToggle }: { loggedIn: boolea
           </>
         ) : (
           <>
-            <a href="/driver/login" className="nav-link">
+            <a href="/driver/login" title={tip("Driver Sign-in")} className={pathname === "/driver/login" ? "nav-link active" : "nav-link"}>
               <IconLogout className="nav-icon" />
               <span>Driver Sign-in</span>
             </a>
-            <a href="/login" className="nav-link">
+            <a href="/login" title={tip("Staff Login")} className={pathname === "/login" ? "nav-link active" : "nav-link"}>
               <IconLogout className="nav-icon" />
               <span>Staff Login</span>
             </a>

@@ -1,8 +1,8 @@
 import { WasteStream } from "@prisma/client";
 
 // Reference list of campus buildings/locations, normalized from
-// "Sacramento State_ Service Overview.xlsx". Backs the pickup form's location
-// dropdown, the building filter and the demo data seeder.
+// "Sacramento State_ Service Overview.xlsx". The built-in starting list: the app
+// reads the live list (with admin edits) from getLocations() in lib/buildings.ts.
 export type LocationOption = { building: string; location: string };
 
 export const LOCATIONS: LocationOption[] = [

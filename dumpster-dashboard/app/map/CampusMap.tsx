@@ -6,12 +6,19 @@ import type * as MapLibre from "maplibre-gl";
 import type { LatLng } from "@/lib/geo";
 import { planRoute, WalkRouter, type PathGraph, type WalkPlan } from "@/lib/walkRoute";
 import type { MapSite, SiteSeverity } from "@/lib/mapData";
+import "./map.css";
 
 const SEVERITY_LABEL: Record<SiteSeverity, string> = {
   RED: "Needs work",
   YELLOW: "Watch",
   GREEN: "OK",
   NONE: "No data",
+};
+const SEVERITY_HINT: Record<SiteSeverity, string> = {
+  RED: "Latest pickup was 80%+ full, overflowing, heavily contaminated, not serviced or needs maintenance",
+  YELLOW: "Latest pickup was 50-79% full or had some contamination",
+  GREEN: "Latest pickups were fine",
+  NONE: "No pickups logged for the current filters",
 };
 const SEVERITY_ORDER: SiteSeverity[] = ["RED", "YELLOW", "GREEN", "NONE"];
 const SEVERITY_RANK: Record<SiteSeverity, number> = { RED: 3, YELLOW: 2, GREEN: 1, NONE: 0 };
@@ -63,6 +70,7 @@ type Plan = WalkPlan<MapSite> & { minutes: number; signature: string };
 const signatureOf = (keys: Iterable<string>) => [...keys].sort().join("|");
 
 export default function CampusMap({ sites, depot, canViewRecords }: { sites: MapSite[]; depot: Depot; canViewRecords: boolean }) {
+  const layoutEl = useRef<HTMLDivElement>(null);
   const mapEl = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibre.Map | null>(null);
   const libRef = useRef<typeof MapLibre | null>(null);
@@ -81,6 +89,7 @@ export default function CampusMap({ sites, depot, canViewRecords }: { sites: Map
   const [pathsReady, setPathsReady] = useState<boolean | null>(null); // null = loading
   const [basemap, setBasemap] = useState<Basemap>("street");
   const [tilted, setTilted] = useState(true);
+  const [full, setFull] = useState(false);
 
   const counts = useMemo(() => {
     const c: Record<SiteSeverity, number> = { RED: 0, YELLOW: 0, GREEN: 0, NONE: 0 };
@@ -98,6 +107,35 @@ export default function CampusMap({ sites, depot, canViewRecords }: { sites: Map
   function addAll(sev: SiteSeverity) {
     setRouteKeys(prev => new Set([...prev, ...sites.filter(s => s.severity === sev && !s.offCampus).map(s => s.key)]));
   }
+  const [copied, setCopied] = useState(false);
+
+  function routeText(p: Plan) {
+    const lines = [
+      `Pickup route: ${p.stops.length} stop${p.stops.length === 1 ? "" : "s"}, ${(p.meters / 1609.34).toFixed(2)} mi, about ${p.minutes} min`,
+      `Start: ${depot.name}`,
+      ...p.stops.map((s, i) => `${i + 1}. ${s.building} (${s.location})${s.issues.length ? ` - ${s.issues.join("; ")}` : ""}`),
+      `Return: ${depot.name}`,
+    ];
+    return lines.join("\n");
+  }
+  async function copyRoute(p: Plan) {
+    try {
+      await navigator.clipboard.writeText(routeText(p));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { /* clipboard blocked; the list is still on screen */ }
+  }
+  function printRoute(p: Plan) {
+    const w = window.open("", "_blank", "width=600,height=700");
+    if (!w) return;
+    const esc = (t: string) => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+    const [title, ...rest] = routeText(p).split("\n");
+    w.document.write(`<!doctype html><title>Pickup route</title><body style="font:14px/1.5 system-ui,sans-serif;margin:24px"><h1 style="font-size:18px">${esc(title)}</h1><p>${new Date().toLocaleString()}</p>${rest.map(l => `<p style="margin:4px 0">${esc(l)}</p>`).join("")}</body>`);
+    w.document.close();
+    w.focus();
+    w.print();
+  }
+
   function optimize() {
     const p = planRoute(routerRef.current, depot, pickedSites);
     setPlan({ ...p, minutes: Math.round(p.meters / METERS_PER_MINUTE + p.stops.length * MINUTES_PER_STOP), signature: signatureOf(routeKeys) });
@@ -163,8 +201,13 @@ export default function CampusMap({ sites, depot, canViewRecords }: { sites: Map
       map.on("error", e => { if (!map.loaded()) setLoadError(e.error?.message ?? "Map failed to load"); });
       mapRef.current = map;
     });
+    // The canvas only redraws at a new size if told to (window resizes,
+    // full-screen toggles, the sidebar collapsing).
+    const ro = new ResizeObserver(() => mapRef.current?.resize());
+    if (mapEl.current) ro.observe(mapEl.current);
     return () => {
       cancelled = true;
+      ro.disconnect();
       markersRef.current.forEach(m => m.remove());
       markersRef.current = [];
       mapRef.current?.remove();
@@ -304,6 +347,26 @@ export default function CampusMap({ sites, depot, canViewRecords }: { sites: Map
     mapRef.current?.easeTo({ pitch: tilted ? 55 : 0, bearing: tilted ? -20 : 0, duration: 700 });
   }, [tilted]);
 
+  // Full screen: the browser's Fullscreen API where available, plus a CSS
+  // full-window mode (which is all iOS Safari gets). Esc leaves either.
+  function toggleFull() {
+    if (full) {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      setFull(false);
+    } else {
+      setFull(true);
+      layoutEl.current?.requestFullscreen?.().catch(() => {});
+    }
+  }
+  useEffect(() => {
+    if (!full) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setFull(false); };
+    const onFs = () => { if (!document.fullscreenElement) setFull(false); };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("fullscreenchange", onFs);
+    return () => { window.removeEventListener("keydown", onKey); document.removeEventListener("fullscreenchange", onFs); };
+  }, [full]);
+
   function focus(site: MapSite) {
     setSelectedKey(site.key);
     const map = mapRef.current;
@@ -311,11 +374,12 @@ export default function CampusMap({ sites, depot, canViewRecords }: { sites: Map
   }
 
   return (
-    <div className="map-layout">
+    <div ref={layoutEl} className={full ? "map-layout map-full" : "map-layout"}>
       <div className="card map-card">
         <div className="map-toolbar">
+          <span className="map-legend-title">Show:</span>
           {SEVERITY_ORDER.map(sev => (
-            <label key={sev} className="map-legend-item">
+            <label key={sev} className="map-legend-item" title={SEVERITY_HINT[sev]}>
               <input type="checkbox" checked={visible[sev]} onChange={e => setVisible(v => ({ ...v, [sev]: e.target.checked }))} />
               <span className={`map-swatch map-pin-${sev.toLowerCase()}`} />
               {SEVERITY_LABEL[sev]} ({counts[sev]})
@@ -333,12 +397,14 @@ export default function CampusMap({ sites, depot, canViewRecords }: { sites: Map
             <button type="button" className={tilted ? "active" : ""} onClick={() => setTilted(true)}>3D</button>
             <button type="button" className={!tilted ? "active" : ""} onClick={() => setTilted(false)}>2D</button>
           </div>
+          <button type="button" className={full ? "map-pick-btn active" : "map-pick-btn"} onClick={toggleFull} aria-pressed={full} title={full ? "Exit full screen (Esc)" : "Full screen"}>
+            {full ? "Exit full screen" : "Full screen"}
+          </button>
         </div>
         <div className="map-canvas-wrap">
           <div ref={mapEl} className="map-canvas" />
           {loadError && <div className="map-error">Couldn&apos;t load the map background ({loadError}). Check your internet connection.</div>}
         </div>
-        <p className="map-hint">Drag to pan · right-click drag (or Ctrl + drag) to rotate and tilt · scroll to zoom. Buildings with a collection point are colored by status. Turn on &ldquo;Pick stops on map&rdquo; and tap buildings to add them to your route.</p>
       </div>
 
       <aside className="map-side">
@@ -379,10 +445,22 @@ export default function CampusMap({ sites, depot, canViewRecords }: { sites: Map
               {pathsReady === false && <p className="map-footnote">Walkway data didn&apos;t load, so the route uses straight lines.</p>}
 
               {plan && !planStale && (
-                <p className="map-route-summary">
-                  {plan.stops.length} stop{plan.stops.length === 1 ? "" : "s"} · {(plan.meters / 1609.34).toFixed(2)} mi · ~{plan.minutes} min
-                  <small>{plan.walked ? "Along campus walkways" : "Straight-line estimate"}</small>
-                </p>
+                <div className="map-route-card">
+                  <dl className="map-route-stats">
+                    <div><dt>Stops</dt><dd>{plan.stops.length}</dd></div>
+                    <div><dt>Distance</dt><dd>{(plan.meters / 1609.34).toFixed(2)} mi</dd></div>
+                    <div><dt>Time</dt><dd>~{plan.minutes} min</dd></div>
+                  </dl>
+                  <small className="map-route-basis">
+                    {plan.walked ? "Along campus walkways" : "Straight-line estimate"}, incl. {MINUTES_PER_STOP} min per stop
+                  </small>
+                  <div className="map-route-card-actions">
+                    <button type="button" className="btn btn-secondary btn-small" onClick={() => copyRoute(plan)} aria-live="polite">
+                      {copied ? "Copied ✓" : "Copy route"}
+                    </button>
+                    <button type="button" className="btn btn-secondary btn-small" onClick={() => printRoute(plan)}>Print</button>
+                  </div>
+                </div>
               )}
 
               <ol className={plan && !planStale ? "map-route-list numbered" : "map-route-list"}>

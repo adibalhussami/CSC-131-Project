@@ -47,7 +47,8 @@ model User {
   lockedUntil    DateTime?
   lastLoginAt    DateTime?
 
-  pickups PickupRecord[]
+  pickups       PickupRecord[]
+  tasksAssigned Task[]         @relation("TaskAssignee")
 
   @@map("app_user")
 }
@@ -80,8 +81,14 @@ model PickupRecord {
   // Created by `npm run seed`. Settings > Data can delete just these.
   isDemo Boolean @default(false)
 
+  photos PickupPhoto[]
+  tasks  Task[]
+
   @@index([collectionDate])
   @@index([driverId])
+  @@index([building, collectionDate])
+  @@index([driverName, collectionDate])
+  @@index([wasteStream, collectionDate])
   @@map("pickup_record")
 }
 
@@ -97,16 +104,130 @@ model CostRate {
 // A physical bin with a printed QR code. Scanning the code opens the pickup
 // form with this bin's location, ID and waste stream filled in.
 model Bin {
-  id          Int         @id @default(autoincrement())
-  code        String      @unique // printed on the bin and encoded in its QR code
-  building    String
-  location    String
-  wasteStream WasteStream
+  id            Int         @id @default(autoincrement())
+  code          String      @unique // printed on the bin and encoded in its QR code
+  building      String
+  location      String
+  wasteStream   WasteStream
   // Filled in automatically on the pickup form when this bin is scanned.
   containerSize String?
   notes         String?
   isDemo        Boolean     @default(false)
   createdAt     DateTime    @default(now())
 
+  @@index([location])
   @@map("bin")
+}
+
+// Admin-added collection points, on top of the built-in list in lib/catalog.ts.
+// lib/buildings.ts merges the two (minus RemovedBuilding) into the list every
+// form, filter and the map use.
+model CustomBuilding {
+  id        Int      @id @default(autoincrement())
+  building  String
+  location  String   @unique // exact collection-point name, like the catalog's `location`
+  latitude  Float?
+  longitude Float?
+  createdAt DateTime @default(now())
+
+  @@map("custom_building")
+}
+
+// A built-in catalog location (lib/catalog.ts) an admin removed. Its past
+// pickup records are kept; it just stops appearing in forms, filters and the map.
+model RemovedBuilding {
+  location  String   @id
+  removedAt DateTime @default(now())
+
+  @@map("removed_building")
+}
+
+// Photo attached to a pickup (e.g. an overflowing dumpster). Resized to a
+// small JPEG in the browser before upload and stored in the database.
+model PickupPhoto {
+  id        Int          @id @default(autoincrement())
+  recordId  Int
+  record    PickupRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  mimeType  String
+  data      Bytes
+  createdAt DateTime     @default(now())
+
+  @@index([recordId])
+  @@map("pickup_photo")
+}
+
+// A hauler invoice entered by an admin. The Cost page compares invoiced
+// spend against the per-pickup estimates.
+model Invoice {
+  id            Int          @id @default(autoincrement())
+  invoiceNumber String?
+  vendor        String?
+  invoiceDate   DateTime
+  periodStart   DateTime?
+  periodEnd     DateTime?
+  building      String? // null = campus-wide / not tied to one building
+  wasteStream   WasteStream?
+  amountUsd     Float
+  notes         String?      @db.VarChar(500)
+  createdAt     DateTime     @default(now())
+
+  @@index([invoiceDate])
+  @@index([building])
+  @@map("invoice")
+}
+
+// Admin task list; tasks with a due date also show on the calendar.
+enum TaskPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+model Task {
+  id         Int          @id @default(autoincrement())
+  title      String       @db.VarChar(200)
+  notes      String?      @db.VarChar(2000)
+  dueDate    DateTime?
+  building   String?
+  // Exact collection point, set on tasks created from a pickup.
+  location   String?
+  priority   TaskPriority @default(NORMAL)
+  done       Boolean      @default(false)
+  doneAt     DateTime?
+  assigneeId Int?
+  assignee   User?        @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdAt  DateTime     @default(now())
+
+  // Set when lib/autoTasks.ts created the task from pickups. `autoRule` names
+  // the rule ("maintenance", "comment:damage", ...); `autoKey` identifies the
+  // problem (rule + location + stream) so repeat reports update one open task.
+  autoRule String?
+  autoKey  String?
+  recordId Int?
+  record   PickupRecord? @relation(fields: [recordId], references: [id], onDelete: SetNull)
+
+  @@index([dueDate])
+  @@index([done, dueDate])
+  @@index([autoKey, done])
+  @@index([recordId])
+  @@map("task")
+}
+
+// Who did what, for security review: sign-ins (and failures), password
+// changes and API writes. Append-only; written by lib/audit.ts.
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  at        DateTime @default(now())
+  actorId   Int?
+  actorName String
+  role      String // ADMIN/EMPLOYEE/DRIVER, "API_KEY" or "ANONYMOUS"
+  action    String // e.g. "login.success", "api.invoice.create"
+  target    String?
+  detail    Json?
+  ip        String?
+
+  @@index([at])
+  @@index([action, at])
+  @@index([actorName, at])
+  @@map("audit_log")
 }

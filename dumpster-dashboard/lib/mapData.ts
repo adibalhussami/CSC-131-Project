@@ -1,6 +1,7 @@
 import type { PickupRecord, WasteStream } from "@prisma/client";
-import { LOCATIONS, SERVICE_LEVELS } from "@/lib/catalog";
-import { LOCATION_COORDS, type GeoPoint } from "@/lib/geo";
+import { SERVICE_LEVELS } from "@/lib/catalog";
+import type { ActiveLocation } from "@/lib/buildings";
+import type { GeoPoint } from "@/lib/geo";
 import { statusOf } from "@/lib/records";
 import { shortDate } from "@/lib/time";
 
@@ -32,15 +33,14 @@ export type MapSite = GeoPoint & {
 
 const STREAM_LABEL: Record<WasteStream, string> = { LANDFILL: "Landfill", RECYCLING: "Recycling", ORGANICS: "Organics" };
 
-// One site per catalog location. A site's state comes from the most recent
-// pickup of each waste stream there, so an old problem that was logged again
-// as fixed doesn't keep the pin red.
-export function buildMapSites(records: PickupRecord[]): MapSite[] {
+// One site per active location (from getLocations()) that has coordinates.
+// A site's state comes from the most recent pickup of each waste stream there,
+// so an old problem that was logged again as fixed doesn't keep the pin red.
+export function buildMapSites(records: PickupRecord[], locations: ActiveLocation[]): MapSite[] {
   const byLocation = new Map<string, PickupRecord[]>();
   records.forEach(r => byLocation.set(r.location, [...(byLocation.get(r.location) ?? []), r]));
 
-  return LOCATIONS.flatMap(({ building, location }) => {
-    const geo = LOCATION_COORDS[location];
+  return locations.flatMap(({ building, location, geo }) => {
     if (!geo) return [];
     const recs = (byLocation.get(location) ?? []).sort((a, b) => b.collectionDate.getTime() - a.collectionDate.getTime());
 

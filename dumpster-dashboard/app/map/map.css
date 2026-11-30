@@ -1,0 +1,52 @@
+/* Map additions: legend label and the optimized-route card. Theme variables only. */
+
+.map-legend-title {
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.map-legend-item {
+    cursor: help;
+}
+
+.map-route-card {
+    background: var(--accent-soft);
+    border-radius: 10px;
+    display: grid;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 12px;
+}
+
+.map-route-stats {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0;
+}
+
+.map-route-stats dt {
+    color: var(--muted);
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.map-route-stats dd {
+    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    margin: 2px 0 0;
+}
+
+.map-route-basis {
+    color: var(--muted);
+    font-size: 0.75rem;
+}
+
+.map-route-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}

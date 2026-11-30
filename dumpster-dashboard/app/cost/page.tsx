@@ -1,5 +1,5 @@
 import type { PickupRecord } from "@prisma/client";
-import { requireUser } from "@/lib/auth";
+import { isStaff, requireUser } from "@/lib/auth";
 import { getBuildingNames } from "@/lib/buildings";
 import { computeCostMetrics, rankBuildingsByCost, type BuildingCost } from "@/lib/costMetrics";
 import { fmtNum, getCostRates, signedUsd, usd, usd0 } from "@/lib/costs";
@@ -63,6 +63,8 @@ function variance(invoiced: number, estimated: number) {
 export default async function CostPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const session = await requireUser();
   const isAdmin = session.role === "ADMIN";
+  // Every staff member can add and delete invoices.
+  const canEdit = isStaff(session);
   const sp = await searchParams;
   const period = resolvePeriod(parseFilter(sp), one(sp.range) === "all", DEFAULT_DAYS);
   const filter = period.filter;
@@ -126,7 +128,7 @@ export default async function CostPage({ searchParams }: { searchParams: Promise
   const varianceMax = Math.max(inv.total, m.totalActualCost, 1);
   const invoiceRows = one(sp.invoices) === "all" ? invoices : invoices.slice(0, INVOICE_LIMIT);
   const invoiceChart = inv.byBuilding.slice(0, 8);
-  const invoiceError = isAdmin ? one(sp.invoiceError) : undefined;
+  const invoiceError = canEdit ? one(sp.invoiceError) : undefined;
   const totals = m.costByBuilding.reduce(
     (t, r) => ({ scheduledPickups: t.scheduledPickups + r.scheduledPickups, actualPickups: t.actualPickups + r.actualPickups }),
     { scheduledPickups: 0, actualPickups: 0 },
@@ -213,7 +215,7 @@ export default async function CostPage({ searchParams }: { searchParams: Promise
         </div>
         {invoices.length === 0 ? (
           <p className="cost-help">
-            No hauler invoices fall in this period{isAdmin ? <>. <a href="#invoices">Add one below</a> to compare billing against the estimate.</> : ", so there's nothing to reconcile yet."}
+            No hauler invoices fall in this period{canEdit ? <>. <a href="#invoices">Add one below</a> to compare billing against the estimate.</> : ", so there's nothing to reconcile yet."}
           </p>
         ) : <>
           <div className="variance-grid">
@@ -344,7 +346,7 @@ export default async function CostPage({ searchParams }: { searchParams: Promise
               a={{ label: "Invoiced", data: [inv.total, ...invoiceChart.map(r => r.total)] }}
               b={{ label: "Estimated", data: [m.totalActualCost, ...invoiceChart.map(r => (r.building === CAMPUS_WIDE ? 0 : ranking.find(x => x.building === r.building)?.actualCost ?? 0))] }}
             />
-            : <p className="empty-state">No invoices for these filters{isAdmin ? ". Add one below." : "."}</p>}
+            : <p className="empty-state">No invoices for these filters{canEdit ? ". Add one below." : "."}</p>}
         </div>
       </div>
 
@@ -357,11 +359,11 @@ export default async function CostPage({ searchParams }: { searchParams: Promise
           Filtered by the building, waste stream and invoice date range above. Invoices with no building count as campus-wide
           {filter.building ? " and are hidden while a building is selected" : ""}.
         </p>
-        {isAdmin && one(sp.invoice) === "added" && <p className="banner">Invoice added.</p>}
-        {isAdmin && one(sp.invoice) === "deleted" && <p className="banner">Invoice deleted.</p>}
+        {canEdit && one(sp.invoice) === "added" && <p className="banner">Invoice added.</p>}
+        {canEdit && one(sp.invoice) === "deleted" && <p className="banner">Invoice deleted.</p>}
         {invoiceError && <p className="banner banner-error">{invoiceError.slice(0, 120)}</p>}
 
-        {isAdmin && (
+        {canEdit && (
           <details className="cost-invoice-add" open={!!invoiceError}>
             <summary className="btn btn-secondary btn-small">Add an invoice</summary>
             <form className="record-form cost-invoice-form" action={createInvoice}>
@@ -395,7 +397,7 @@ export default async function CostPage({ searchParams }: { searchParams: Promise
         {invoices.length > 0 ? <>
           <table className="stack-table">
             <thead>
-              <tr><th>Date</th><th>Invoice</th><th>Building</th><th>Stream</th><th>Service period</th><th className="num">Amount</th><th>Notes</th>{isAdmin && <th></th>}</tr>
+              <tr><th>Date</th><th>Invoice</th><th>Building</th><th>Stream</th><th>Service period</th><th className="num">Amount</th><th>Notes</th>{canEdit && <th></th>}</tr>
             </thead>
             <tbody>
               {invoiceRows.map(i => (
@@ -407,7 +409,7 @@ export default async function CostPage({ searchParams }: { searchParams: Promise
                   <td data-label="Service period">{i.periodStart || i.periodEnd ? `${i.periodStart ? dayKey(i.periodStart) : "…"} to ${i.periodEnd ? dayKey(i.periodEnd) : "…"}` : "—"}</td>
                   <td className="num" data-label="Amount"><b>{usd(i.amountUsd)}</b></td>
                   <td data-label="Notes">{i.notes ?? ""}</td>
-                  {isAdmin && (
+                  {canEdit && (
                     <td>
                       <form action={deleteInvoice}>
                         <input type="hidden" name="id" value={i.id} />

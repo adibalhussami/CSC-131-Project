@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { getLocations, getRemovedCatalogLocations } from "@/lib/buildings";
 import { db } from "@/lib/db";
 import BuildingsSection from "../BuildingsSection";
@@ -5,6 +6,8 @@ import BuildingsSection from "../BuildingsSection";
 export const metadata = { title: "Buildings · Admin Panel" };
 
 export default async function AdminBuildingsPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; q?: string }> }) {
+  // The layout's check alone isn't enough: Next.js renders the page alongside the layout.
+  await requireAdmin();
   const sp = await searchParams;
   const [locations, removed, bins] = await Promise.all([
     getLocations(), getRemovedCatalogLocations(), db.bin.findMany({ select: { location: true } }),

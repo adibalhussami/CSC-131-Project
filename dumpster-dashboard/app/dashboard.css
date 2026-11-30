@@ -1,4 +1,4 @@
-/* --- Filter bar: date presets and active range (shared by every page that uses FilterBar) --- */
+/* --- Filter bar: date range picker and active range (shared by every page that uses FilterBar) --- */
 
 .filter-wrap {
     display: flex;
@@ -9,13 +9,6 @@
 
 .filter-wrap .filter-bar {
     margin-bottom: 0;
-}
-
-.filter-presets {
-    align-items: center;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 16px;
 }
 
 .segmented {
@@ -184,4 +177,21 @@
 .stream-meta {
     color: var(--muted);
     font-size: 0.8rem;
+}
+
+/* One "Dates" dropdown; custom start/end inputs appear beside it. */
+.date-range-controls {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.date-range-sep {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.filter-range-days {
+    white-space: nowrap;
 }

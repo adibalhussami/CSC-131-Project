@@ -18,6 +18,9 @@ import { PICKUP_MESSAGES, type PickupField, type PickupResult } from "./records/
 import { audit, clientIp } from "@/lib/audit";
 import { syncTasksForPickup } from "@/lib/autoTasks";
 import { isRateLimited, rateLimit } from "@/lib/rateLimit";
+import { normalizeEmail } from "@/lib/accounts";
+import { sendMail } from "@/lib/mail";
+import { notifyPasswordChanged } from "@/lib/passwordReset";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 // Forms send the location name; only active locations (Settings > Buildings) are accepted.
@@ -47,10 +50,11 @@ export async function login(form: FormData) {
   };
 
   if (isRateLimited(ipKey, FAILED_LOGINS_PER_IP)) await fail("ip-rate-limited", "locked");
-  const user = await db.user.findUnique({ where: { username } });
-  if (!user || user.role === "DRIVER" || !user.passwordHash) {
+  // Username or email address. Invited staff have no password until they set one.
+  const user = await db.user.findFirst({ where: username.includes("@") ? { email: username } : { username } });
+  if (!user || user.role === "DRIVER" || !user.passwordHash || !user.active) {
     await bcrypt.compare(password, DUMMY_HASH);
-    await fail("unknown-user", "1");
+    await fail(user && !user.active ? "inactive" : "unknown-user", "1", user?.id);
   }
   const staff = user!;
   if (staff.lockedUntil && staff.lockedUntil > new Date()) await fail("locked", "locked", staff.id);
@@ -65,7 +69,7 @@ export async function login(form: FormData) {
   }
 
   await db.user.update({ where: { id: staff.id }, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() } });
-  await createSession({ username: staff.username, role: staff.role, uid: staff.id });
+  await createSession({ username: staff.username, role: staff.role, uid: staff.id, name: staff.displayName ?? undefined, sv: staff.sessionVersion });
   await audit("login.success", { actor: { id: staff.id, name: staff.username, role: staff.role } });
   // Settings > Navigation lets each person pick where they land.
   const start = (await cookies()).get(START_PAGE_COOKIE)?.value;
@@ -79,14 +83,45 @@ export async function changePassword(form: FormData) {
   const next = String(form.get("next") ?? "");
   if (next.length < 8) redirect("/settings?pw=short");
   if (next !== String(form.get("confirm") ?? "")) redirect("/settings?pw=match");
-  const user = await db.user.findUnique({ where: { username: session.username } });
+  const user = await db.user.findUnique({ where: { id: session.uid } });
   if (!user?.passwordHash || !(await bcrypt.compare(current, user.passwordHash))) {
     await audit("password.change.failure", { target: session.username, detail: { reason: "wrong-current-password" } });
     redirect("/settings?pw=current");
   }
-  await db.user.update({ where: { id: user!.id }, data: { passwordHash: await bcrypt.hash(next, 10) } });
+  // Bumping sessionVersion signs out every other browser; this one gets a new session.
+  const updated = await db.user.update({
+    where: { id: user!.id },
+    data: { passwordHash: await bcrypt.hash(next, 10), sessionVersion: { increment: 1 } },
+  });
+  await createSession({ username: updated.username, role: updated.role, uid: updated.id, name: updated.displayName ?? undefined, sv: updated.sessionVersion });
   await audit("password.change", { target: session.username });
+  await notifyPasswordChanged(updated);
   redirect("/settings?pw=ok");
+}
+
+// Staff set or change their own recovery email from Settings. Asks for the
+// current password, since whoever controls the email can reset the password.
+export async function changeMyEmail(form: FormData) {
+  const session = await requireUser();
+  const email = normalizeEmail(form.get("email"));
+  if (!email) redirect("/settings?em=invalid#account-h");
+  const user = await db.user.findUnique({ where: { id: session.uid } });
+  if (!user?.passwordHash || !(await bcrypt.compare(String(form.get("current") ?? ""), user.passwordHash))) {
+    await audit("email.change.failure", { target: session.username, detail: { reason: "wrong-current-password" } });
+    redirect("/settings?em=current#account-h");
+  }
+  if (email === user!.email) redirect("/settings?em=ok#account-h");
+  if (await db.user.findFirst({ where: { email, id: { not: user!.id } }, select: { id: true } })) redirect("/settings?em=taken#account-h");
+  await db.user.update({ where: { id: user!.id }, data: { email } });
+  await audit("email.change", { target: session.username, detail: { from: user!.email, to: email } });
+  if (user!.email) {
+    await sendMail({
+      to: user!.email,
+      subject: "Your Sac State Waste Dashboard email was changed",
+      lines: [`The recovery email for ${user!.username} was changed to ${email}.`, "If this wasn't you, contact an admin right away."],
+    });
+  }
+  redirect("/settings?em=ok#account-h");
 }
 
 // Driver sign-in with username + 6-digit PIN. Five wrong PINs lock the
@@ -240,7 +275,7 @@ export async function deleteRecord(form: FormData) {
 }
 
 export async function importCsv(form: FormData) {
-  await requireAdmin();
+  await requireUser();
   const file = form.get("file");
   // typeof check rather than `instanceof File`: File isn't a global on Node 18.
   if (!file || typeof file === "string" || file.size === 0) redirect("/records?imported=0");

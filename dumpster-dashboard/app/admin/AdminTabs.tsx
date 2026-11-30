@@ -7,6 +7,7 @@ export const ADMIN_TABS = [
   { href: "/admin/buildings", label: "Buildings" },
   { href: "/admin/bins", label: "Bins & QR Codes" },
   { href: "/admin/drivers", label: "Drivers" },
+  { href: "/admin/staff", label: "Staff" },
   { href: "/admin/rates", label: "Cost Rates" },
   { href: "/admin/data", label: "Data" },
   { href: "/admin/audit", label: "Audit log" },

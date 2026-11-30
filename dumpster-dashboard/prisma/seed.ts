@@ -12,6 +12,7 @@ import bcrypt from "bcryptjs";
 import { randomInt } from "node:crypto";
 import { LOCATIONS } from "../lib/catalog";
 import { DEFAULT_COST_PER_PICKUP_USD } from "../lib/costs";
+import { normalizeEmail } from "../lib/accounts";
 
 const db = new PrismaClient();
 const SEED_COUNT = 50;
@@ -35,12 +36,15 @@ function contamination(roll: number): ContaminationLevel {
   return "A_LOT";
 }
 
-async function upsertUser(username: string, password: string, role: "ADMIN" | "EMPLOYEE") {
+// `email` (optional) is where password-reset links go. Left unchanged when not set.
+async function upsertUser(username: string, password: string, role: "ADMIN" | "EMPLOYEE", emailVar?: string) {
+  const email = emailVar?.trim() ? normalizeEmail(emailVar) : undefined;
+  if (email === null) throw new Error(`${role === "ADMIN" ? "ADMIN_EMAIL" : "EMPLOYEE_EMAIL"} isn't a valid email address.`);
   const passwordHash = await bcrypt.hash(password, 10);
   await db.user.upsert({
     where: { username },
-    update: { passwordHash, role },
-    create: { username, passwordHash, role },
+    update: { passwordHash, role, active: true, ...(email ? { email } : {}) },
+    create: { username, passwordHash, role, ...(email ? { email } : {}) },
   });
   console.log(`${role === "ADMIN" ? "Admin" : "Employee"} login ready: ${username}`);
 }
@@ -89,13 +93,13 @@ async function main() {
   const adminUsername = (process.env.ADMIN_USERNAME || "admin").trim().toLowerCase();
   const adminPassword = process.env.ADMIN_PASSWORD;
   if (!adminPassword || adminPassword.length < 8) throw new Error("Set ADMIN_PASSWORD (8+ characters) before seeding.");
-  await upsertUser(adminUsername, adminPassword, "ADMIN");
+  await upsertUser(adminUsername, adminPassword, "ADMIN", process.env.ADMIN_EMAIL);
 
   const employeeUsername = process.env.EMPLOYEE_USERNAME?.trim().toLowerCase();
   const employeePassword = process.env.EMPLOYEE_PASSWORD;
   if (employeeUsername) {
     if (!employeePassword || employeePassword.length < 8) throw new Error("Set EMPLOYEE_PASSWORD (8+ characters) before seeding.");
-    await upsertUser(employeeUsername, employeePassword, "EMPLOYEE");
+    await upsertUser(employeeUsername, employeePassword, "EMPLOYEE", process.env.EMPLOYEE_EMAIL);
   }
 
   const driverUsername = process.env.DRIVER_USERNAME?.trim().toLowerCase();

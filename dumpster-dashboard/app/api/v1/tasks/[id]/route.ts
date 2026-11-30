@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
-import { apiAuth, apiError, auditApi, isAdminActor, jsonBody, parseId } from "@/lib/apiAuth";
+import { apiAuth, apiError, auditApi, jsonBody, parseId } from "@/lib/apiAuth";
 import { db } from "@/lib/db";
 import { parseTaskInput, serializeTask, taskInclude } from "@/lib/tasks";
 
-const FIELDS = ["title", "notes", "dueDate", "building", "assigneeId", "done"];
+const FIELDS = ["title", "notes", "dueDate", "building", "priority", "assigneeId", "done"];
 
-// Partial update. Like the Tasks page, any staff member may change `done`;
-// every other field needs an admin (or the API key).
+// Partial update of any fields, by any staff member or the API key.
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const auth = await apiAuth(req, "read");
+  const auth = await apiAuth(req, "write");
   if (auth.error) return auth.error;
   const id = parseId((await params).id);
   if (!id) return apiError(400, "Invalid id.");
@@ -19,7 +18,6 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const unknown = keys.filter(k => !FIELDS.includes(k));
   if (unknown.length) return apiError(400, `Unknown field(s): ${unknown.join(", ")}.`);
   if (!keys.length) return apiError(400, `Send at least one of: ${FIELDS.join(", ")}.`);
-  if (keys.some(k => k !== "done") && !isAdminActor(auth.actor)) return apiError(403, "Admins only (employees can only change done).");
 
   const task = await db.task.findUnique({ where: { id } });
   if (!task) return apiError(404, "Task not found.");

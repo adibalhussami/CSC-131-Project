@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/auth";
+import { isStaff, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   CONTAMINATION_LABEL, PAGE_SIZES, STREAM_LABEL, defaultDir, distinctDrivers, filterQuery, parseFilter, parseTableQuery, searchRecordsPage, tableQuery,
@@ -58,7 +58,7 @@ export default async function RecordsPage({ searchParams }: { searchParams: Prom
       <div className="records-toolbar">
         <QuickSearch filter={filter} tq={tq} />
         <div className="records-toolbar-actions">
-          {session.role === "ADMIN" && (
+          {isStaff(session) && (
             <form action={importCsv} className="records-import">
               <input type="file" name="file" accept=".csv" required aria-label="CSV file to import" />
               <button className="btn btn-secondary" type="submit">Import CSV</button>

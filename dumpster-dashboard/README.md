@@ -31,19 +31,20 @@ OpenStreetMap data (no API keys).
 
 | Page | Who | What |
 |---|---|---|
-| `/` | Employee, Admin | Campus overview: filters with date presets, scorecards with change vs. the previous period, status/trend/building charts, top problem buildings and a needs-attention list. |
+| `/` | Employee, Admin | Campus overview: a "Dates" dropdown (presets or custom dates) plus building, driver and stream filters, scorecards with change vs. the previous period, status/trend/building charts, top problem buildings and a needs-attention list. |
 | `/records/new` | Driver, Employee, Admin | Pickup form. Scanning a bin's QR code locks in its location, ID, waste stream and container size, so the driver only answers questions about the bin's condition. The driver's name comes from their login. Overflow photos can be attached. |
 | `/map` | Driver, Employee, Admin | 3D campus map. Buildings are colored by status; tap one for details. Pick stops, press **Optimize**, and get the shortest walking loop along campus paths. |
-| `/records` | Employee, Admin | Every pickup, with search, filters, sorting, paging, CSV export and bulk delete. Click a row for the full record (`/records/{id}`), its photos and follow-up tasks. CSV import is admin-only. |
+| `/records` | Employee, Admin | Every pickup, with search, filters, sorting, paging, CSV export and bulk delete. Click a row for the full record (`/records/{id}`), its photos and follow-up tasks. |
 | `/calendar` | Employee, Admin | Month view of pickups, problem pickups, task due dates and invoices. |
 | `/tasks` | Employee, Admin | Task list with priority, due dates and assignees. Many tasks are created automatically from pickups (see [Automatic tasks](#automatic-tasks)). |
-| `/cost` | Employee, Admin | Scheduled vs. actual pickup cost by building and waste stream, a building filter and compare, and hauler invoices typed in by admins. |
-| `/search` | Employee, Admin | Search across buildings, bins, pickups, people, tasks and invoices (press `/` anywhere). |
+| `/cost` | Employee, Admin | Scheduled vs. actual pickup cost by building and waste stream, a building filter and compare, and hauler invoices typed in by staff. |
+| `/search` | Employee, Admin | Search across buildings, bins, pickups, tasks and invoices, plus people for admins (press `/` anywhere). |
 | `/bins` | Employee | View and print existing bin QR codes. |
-| `/admin` | Admin | Admin Panel with tabs: Overview, Buildings, Bins & QR Codes, Drivers (add, new PIN, deactivate), Cost Rates, Data (delete demo or all data) and Audit log. |
-| `/settings` | Everyone | Personal settings: theme, text size, reduce motion, start page, and password change for staff. |
+| `/admin` | Admin | Admin Panel with tabs: Overview, Buildings, Bins & QR Codes, Drivers (add, new PIN, deactivate), Staff (add, edit, reset password, deactivate, delete), Cost Rates, Data (delete demo or all data) and Audit log. |
+| `/settings` | Everyone | Personal settings: theme, text size, reduce motion, start page, and for staff: recovery email and password change. |
 | `/driver/login` | — | Driver sign-in with username + 6-digit PIN. |
-| `/login` | — | Staff (employee/admin) sign-in with username + password. |
+| `/login` | — | Staff (employee/admin) sign-in with username or email + password. |
+| `/forgot-password`, `/reset-password` | — | Staff password recovery by email, and the set-password page for invited staff. |
 
 Fullness status: GREEN 0–49%, YELLOW 50–79%, RED 80–100%. Times are shown in campus time (Pacific).
 
@@ -54,11 +55,56 @@ Three account types, set by each user's `role` column:
 | Role | Signs in with | Can use |
 |---|---|---|
 | **Driver** | Username + 6-digit PIN at `/driver/login` | Pickup form, campus map and their own settings |
-| **Employee** | Username + password at `/login` | Dashboard, pickup form, records, map, calendar, tasks, cost and invoices, view-only Bins & QR Codes |
-| **Admin** | Username + password at `/login` | Everything, plus the Admin Panel, CSV import and adding invoices |
+| **Employee** | Username (or email) + password at `/login` | Everything except the Admin Panel: dashboard, pickup form, records and CSV import, map, calendar, tasks, cost and invoices, view-only Bins & QR Codes |
+| **Admin** | Username (or email) + password at `/login` | Everything, including the Admin Panel |
 
-Admin and employee logins are created by `npm run seed` from `.env`. Drivers are added on
-**Admin Panel → Drivers**.
+The first admin (and optionally one employee) is created by `npm run seed` from `.env`. After that,
+admins add staff on **Admin Panel → Staff** and drivers on **Admin Panel → Drivers**.
+
+Sessions are checked against the database on every request, so deactivating, deleting or
+re-roling someone, or resetting their password or PIN, signs them out on their next click.
+
+### Staff accounts and password recovery
+
+1. An admin opens **Admin Panel → Staff → Add staff member** and enters a full name, username,
+   **email** (required) and role. Either:
+   - **Email them a link** (recommended): they get an invite email and choose their own password.
+     The link works once and expires in 7 days.
+   - **Set a temporary password**: the admin gives it to them, and they change it on **Settings**.
+2. **Forgot password?** on the sign-in page asks for a username or email and emails a reset link.
+   - The page always says "if that account exists, a link is on its way", so it can't be used to
+     find out which accounts exist.
+   - The link works once, expires in 30 minutes, and only the newest link works.
+   - Only a SHA-256 hash of the link's token is stored.
+   - Requests are limited to 5 per IP per 15 minutes and 3 per account per hour.
+   - Choosing a new password clears any lockout, signs out every other session, and emails a
+     "your password was changed" notice.
+3. Admins can also press **Reset password** (or **Resend invite**) next to anyone on the Staff tab.
+4. Each person can add or change their own email on **Settings**, which needs their current
+   password. Accounts created before emails existed show a reminder there until they add one.
+5. **Safety rules:** an admin can't delete, deactivate or demote themselves, and the last active
+   admin can't be removed or demoted. Every change is in the audit log. Deleting someone leaves
+   their tasks unassigned.
+
+Drivers don't use email: a driver who forgets their PIN asks an admin to press **New PIN**.
+
+Emails are sent through a Gmail account (see [Email setup](#email-setup)). Until that's set up, the
+Staff tab shows invite and reset links on screen to copy and send by hand, and **Forgot
+password?** only prints the link in the server console. On the live site, that means people can't
+reset their own password yet.
+
+### Email setup
+
+1. Create a Gmail account for the project, e.g. `sacstate.dumpster@gmail.com`.
+2. Turn on **2-Step Verification** for it (Google Account → Security).
+3. Create an **app password** (Google Account → Security → 2-Step Verification → App passwords). It's 16
+   letters.
+4. Set `GMAIL_USER` (the address) and `GMAIL_APP_PASSWORD` (the app password) in `.env` locally, or
+   in **Vercel → Project → Settings → Environment Variables**, then redeploy.
+5. Optional: `MAIL_FROM_NAME` (default "Sac State Waste Dashboard"), and `APP_URL` if the site uses a
+   custom domain. On Vercel, links use the production address automatically.
+
+Gmail allows about 500 emails a day, far more than password resets need.
 
 ### Driver accounts
 
@@ -221,6 +267,8 @@ Open `.env` and fill in:
 | `DRIVER_NAME` | Name shown on the test driver's pickups (defaults to the username) |
 | `DRIVER_PIN` | Required if `DRIVER_USERNAME` is set: exactly 6 digits |
 | `DEMO_DRIVER_PIN` | Optional: one 6-digit PIN for the demo drivers (`laura`, `mohd`, `connor`, `ali`, `priya`) |
+| `ADMIN_EMAIL` / `EMPLOYEE_EMAIL` | Optional: recovery emails for the seeded logins (others add theirs on Settings) |
+| `GMAIL_USER` / `GMAIL_APP_PASSWORD` | Optional: send password reset and invite emails (see [Email setup](#email-setup)) |
 | `ADMIN_API_KEY` | Optional: lets scripts use the [API](#api) with full admin access |
 
 `.env` holds passwords, so it is gitignored. Never commit it.
@@ -274,7 +322,7 @@ Change a password or test PIN by editing `.env` and running `npm run seed` again
   the deployed Vercel site, but not from another device at your computer's IP address.
 - **Driver says "locked"**: wait 15 minutes, or have an admin press **New PIN** on Admin Panel → Drivers.
 - **Staff login keeps failing with the right password**: ten wrong passwords lock the account for
-  15 minutes. Wait, or clear it in the database:
+  15 minutes. Wait, use **Forgot password?** (a reset clears the lock), or clear it in the database:
   `UPDATE app_user SET "lockedUntil" = NULL, "failedLogins" = 0 WHERE username = '...';`
 - **Console shows "Refused to ... Content Security Policy"**: a new external host or inline script
   was added. Allow it in `middleware.ts` (`csp()`), or set `CSP_REPORT_ONLY=1` while you find it.
@@ -296,9 +344,11 @@ Change a password or test PIN by editing `.env` and running `npm run seed` again
    ```
    Use a strong `ADMIN_PASSWORD`: the deployed site is public. Set `SEED_DEMO_DATA=false`, and leave
    `DRIVER_USERNAME` unset for production; add real drivers on the Admin Panel instead.
-5. **Before drivers start:** add each driver on **Admin Panel → Drivers** (the pickup form requires
+5. **Staff:** add everyone who needs a login on **Admin Panel → Staff**, and set up email (see
+   [Email setup](#email-setup)) so they can reset forgotten passwords.
+6. **Before drivers start:** add each driver on **Admin Panel → Drivers** (the pickup form requires
    a login), set container sizes on the bins, and clear any demo data on **Admin Panel → Data**.
-6. **After a deploy that adds features:** press **Link drivers to records** (Admin Panel → Drivers)
+7. **After a deploy that adds features:** press **Link drivers to records** (Admin Panel → Drivers)
    once to connect older pickups to driver accounts, and **Scan pickups** on Tasks to create tasks
    for pickups logged before automatic tasks existed.
 
@@ -343,7 +393,7 @@ World Imagery (satellite).
 Edit `prisma/schema.prisma`, then run `npx prisma migrate dev --name what_changed` and commit the
 new folder under `prisma/migrations/`. Vercel applies it on the next deploy.
 
-Main tables: `app_user` (staff and drivers, with `role`), `pickup_record` (one row per pickup,
+Main tables: `app_user` (staff and drivers, with `role`; staff also have `email`), `password_reset_token`, `pickup_record` (one row per pickup,
 linked to the driver when logged by one), `pickup_photo`, `bin` (registered bins with QR codes),
 `cost_rate`, `invoice`, `task`, `custom_building` / `removed_building` (admin changes to the
 building list) and `audit_log`.
@@ -358,19 +408,25 @@ app/login/              staff sign-in (username + password)
 app/driver/login/       driver sign-in (username + PIN)
 app/records/            records list, record detail, pickup form + bin card + QR scanner, photos, CSV export
 app/map/                campus map page and the 3D map / route planner component (CampusMap.tsx)
-app/admin/              Admin Panel: buildings, bins + QR codes, drivers, cost rates, data reset, audit log
+app/admin/              Admin Panel: buildings, bins + QR codes, drivers, staff, cost rates, data reset, audit log
+app/forgot-password/    staff "Forgot password?" form
+app/reset-password/     set a new password from an emailed reset or invite link
 app/bins/               view-only bin QR codes for employees
 app/cost/               scheduled vs. actual cost by building/waste stream, and invoices
 app/calendar/           month view of pickups, tasks and invoices
 app/tasks/              task list, including automatic tasks
 app/search/             site-wide search results
-app/settings/           personal settings: theme, text size, start page, password
+app/settings/           personal settings: theme, text size, start page, recovery email, password
 app/api/                JSON API (/api/v1) and health check (/api/health)
 lib/auth.ts             sessions (signed cookie), role checks, driver session validation
 lib/autoTasks.ts        rules that turn pickup reports into follow-up tasks
 lib/tasks.ts            task queries, validation and due-date labels
 lib/buildings.ts        built-in building list merged with admin-added and removed buildings
 lib/drivers.ts          one-time display of a new driver PIN on the Admin Panel
+lib/accounts.ts         email, username and password rules, reset tokens, last-admin safety checks
+lib/passwordReset.ts    reset and invite links: create, email, look up
+lib/mail.ts             sends email through Gmail (or prints it to the console when not set up)
+app/staffActions.ts     Staff tab actions, forgot-password and set-password
 lib/catalog.ts          campus building/location list + weekly service levels (from the Service Overview spreadsheet)
 lib/geo.ts              map coordinates per location, distance helper, route-order optimizer
 lib/mapData.ts          turns pickup records into per-site map status and details
@@ -391,7 +447,7 @@ Read-only and admin JSON endpoints under `/api/v1/`, for scripts and other dashb
 
 **Auth** (`lib/apiAuth.ts`), either:
 
-- a signed-in staff session cookie (same login as the site): employees can read, admins can also write; or
+- a signed-in staff session cookie (same login as the site): employees and admins can read and write; or
 - `Authorization: Bearer <ADMIN_API_KEY>`: full admin access. Set `ADMIN_API_KEY` in `.env` / the
   Vercel project settings; if it isn't set, key access is turned off.
 
@@ -411,12 +467,12 @@ Filter params (where noted): `building`, `driverName`, `wasteStream` (`LANDFILL`
 | GET | `/api/v1/buildings` | Active collection points (built-in + admin-added, minus removed), with map coordinates. |
 | GET | `/api/v1/costs` | Cost page numbers: scheduled/actual estimates, per-building ranking, invoiced totals. Filters. |
 | GET | `/api/v1/invoices` | Hauler invoices. Filters `building`, `wasteStream`, `from`/`to` (invoice date). |
-| POST | `/api/v1/invoices` | Admin. Add an invoice. |
-| DELETE | `/api/v1/invoices/{id}` | Admin. Delete an invoice. |
+| POST | `/api/v1/invoices` | Add an invoice. |
+| DELETE | `/api/v1/invoices/{id}` | Delete an invoice. |
 | GET | `/api/v1/tasks` | Tasks, high priority first. `status=open` (default), `done` or `all`; optional `building`. |
-| POST | `/api/v1/tasks` | Admin. Create a task. |
-| PATCH | `/api/v1/tasks/{id}` | Change any fields (admin), or only `done` (any staff). |
-| DELETE | `/api/v1/tasks/{id}` | Admin. Delete a task. |
+| POST | `/api/v1/tasks` | Create a task. |
+| PATCH | `/api/v1/tasks/{id}` | Change any fields. |
+| DELETE | `/api/v1/tasks/{id}` | Delete a task. |
 
 Invoice body: `invoiceDate` (required), `amountUsd` (required, > 0), and optional `invoiceNumber`,
 `vendor`, `periodStart`, `periodEnd`, `building` (must be a current building name), `wasteStream`,
@@ -477,7 +533,7 @@ curl -X DELETE -H "Authorization: Bearer $KEY" "$BASE/api/v1/invoices/7"
   `Referrer-Policy: strict-origin-when-cross-origin`, `Cross-Origin-Opener-Policy`, and a
   Permissions-Policy that allows only the camera (QR scanning and pickup photos), only for this site.
 - **Audit log**: staff and driver sign-ins (success, failure, lockout), sign-outs, password changes,
-  bad API keys and API writes are recorded in `audit_log` with the user, IP and details.
+  reset requests and resets, email changes, staff account changes, bad API keys and API writes are recorded in `audit_log` with the user, IP and details.
   Admins can browse it at **/admin/audit**. Record more events with
   `await audit("thing.done", { target, detail })` from `lib/audit.ts`; it uses the signed-in user
   and never throws.

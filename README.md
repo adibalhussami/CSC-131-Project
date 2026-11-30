@@ -20,8 +20,9 @@ database. Every push to `main` deploys automatically.
 | **Campus map** | 3D map colored by bin status, with shortest walking routes between stops. |
 | **Pickup records** | Search, filter, sort, CSV import/export and a detail page per pickup. |
 | **Cost and invoices** | Scheduled vs. actual cost by building, building compare, and hauler invoices. |
-| **Admin Panel** | Buildings, bins and QR codes, driver accounts and PINs, cost rates, data reset and audit log. |
-| **Settings** | Themes, text size, start page and password change. |
+| **Admin Panel** | Buildings, bins and QR codes, staff accounts, driver accounts and PINs, cost rates, data reset and audit log. |
+| **Settings** | Themes, text size, start page, recovery email and password change. |
+| **Password recovery** | Staff reset a forgotten password by email; drivers get a new PIN from an admin. |
 | **API** | JSON endpoints under `/api/v1` and a health check at `/api/health`. |
 
 ## Accounts
@@ -29,8 +30,8 @@ database. Every push to `main` deploys automatically.
 | Role | Signs in with | Uses |
 |---|---|---|
 | Driver | Username + 6-digit PIN | Pickup form and campus map |
-| Employee | Username + password | Dashboard, records, map, tasks, calendar, cost |
-| Admin | Username + password | Everything, plus the Admin Panel |
+| Employee | Username or email + password | Everything except the Admin Panel |
+| Admin | Username or email + password | Everything, including the Admin Panel (staff, drivers, buildings, bins) |
 
 ## Repository layout
 

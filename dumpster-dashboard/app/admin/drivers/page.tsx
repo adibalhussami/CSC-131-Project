@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { readNewPins } from "@/lib/drivers";
 import { shortDate } from "@/lib/time";
@@ -15,6 +16,8 @@ const SAVED: Record<string, string> = {
 };
 
 export default async function AdminDriversPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; linked?: string; q?: string }> }) {
+  // The layout's check alone isn't enough: Next.js renders the page alongside the layout.
+  await requireAdmin();
   const sp = await searchParams;
   const [drivers, newPins, unlinked] = await Promise.all([
     db.user.findMany({

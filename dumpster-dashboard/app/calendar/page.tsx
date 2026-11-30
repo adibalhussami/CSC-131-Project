@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/auth";
+import { isStaff, requireUser } from "@/lib/auth";
 import { calendarCounts, dayDetails, dayLabel, monthGrid, monthKey, monthLabel, parseMonth, shiftMonth } from "@/lib/calendar";
 import { usd } from "@/lib/costs";
 import { CAMPUS_WIDE } from "@/lib/invoices";
@@ -19,7 +19,8 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const session = await requireUser();
-  const isAdmin = session.role === "ADMIN";
+  // Every staff member can manage tasks; only the Admin Panel is admin-only.
+  const canEdit = isStaff(session);
   const sp = await searchParams;
   const month = parseMonth(one(sp.month));
   const dayParam = one(sp.day);
@@ -138,7 +139,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             )}
             <p className="cal-links">
               <a href="/tasks">All tasks</a>
-              {isAdmin && day >= todayKey && <a href={`/tasks?due=${day}`}>Add a task due this day</a>}
+              {canEdit && day >= todayKey && <a href={`/tasks?due=${day}`}>Add a task due this day</a>}
             </p>
 
             <h3>Invoices <small>{plural(details.invoices.length, "invoice")}</small></h3>

@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { requireAdmin, requireUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { getBuildingNames } from "@/lib/buildings";
 import { parseInvoiceInput } from "@/lib/invoices";
@@ -24,10 +24,10 @@ function back(form: FormData, prefixes: string[], flag?: [string, string], hash 
   redirect(`${url.pathname}${url.search}${hash}`);
 }
 
-// ---- Invoices (admin) ----
+// ---- Invoices (any staff member) ----
 
 export async function createInvoice(form: FormData) {
-  await requireAdmin();
+  await requireUser();
   const parsed = parseInvoiceInput(fields(form), await getBuildingNames());
   if ("error" in parsed) back(form, ["/cost"], ["invoiceError", parsed.error], "#invoices");
   const invoice = await db.invoice.create({ data: parsed.data });
@@ -36,19 +36,19 @@ export async function createInvoice(form: FormData) {
 }
 
 export async function deleteInvoice(form: FormData) {
-  await requireAdmin();
+  await requireUser();
   const id = Number(str(form, "id")) || -1;
   const { count } = await db.invoice.deleteMany({ where: { id } });
   if (count) await audit("invoice.delete", { target: `invoice #${id}` });
   back(form, ["/cost"], ["invoice", "deleted"], "#invoices");
 }
 
-// ---- Tasks: admins manage, any staff member can tick one off ----
+// ---- Tasks (any staff member) ----
 
 const TASK_PAGES = ["/tasks", "/calendar"];
 
 export async function createTask(form: FormData) {
-  await requireAdmin();
+  await requireUser();
   const parsed = await parseTaskInput(fields(form), false);
   if ("error" in parsed) back(form, TASK_PAGES, ["taskError", parsed.error]);
   const task = await db.task.create({ data: parsed.data as Prisma.TaskUncheckedCreateInput });
@@ -57,7 +57,7 @@ export async function createTask(form: FormData) {
 }
 
 export async function updateTask(form: FormData) {
-  await requireAdmin();
+  await requireUser();
   const id = Number(str(form, "id"));
   const task = Number.isInteger(id) ? await db.task.findUnique({ where: { id } }) : null;
   if (!task) back(form, TASK_PAGES, ["taskError", "That task no longer exists."]);
@@ -78,7 +78,7 @@ export async function toggleTask(form: FormData) {
 }
 
 export async function deleteTask(form: FormData) {
-  await requireAdmin();
+  await requireUser();
   const id = Number(str(form, "id")) || -1;
   const { count } = await db.task.deleteMany({ where: { id } });
   if (count) await audit("task.delete", { target: `task #${id}` });
@@ -88,7 +88,7 @@ export async function deleteTask(form: FormData) {
 // Runs the auto-task rules over recent pickups (e.g. after a CSV import, or
 // pickups logged before the rules existed). Safe to run again.
 export async function scanPickupsForTasks(form: FormData) {
-  await requireAdmin();
+  await requireUser();
   const days = [7, 30, 90].includes(Number(str(form, "days"))) ? Number(str(form, "days")) : 30;
   const r = await scanRecentPickups(days);
   await audit("task.auto.scan", { detail: { days, ...r } });

@@ -28,6 +28,12 @@ export function checkEnv(env: Record<string, string | undefined> = process.env):
   if (apiKey !== undefined && apiKey.length < MIN_SECRET_LENGTH) {
     add("ADMIN_API_KEY", `should be at least ${MIN_SECRET_LENGTH} characters, or unset to turn key access off.`, false);
   }
+  // Email (password resets and invites). Optional; without it, admins copy links by hand.
+  if (!!env.GMAIL_USER !== !!env.GMAIL_APP_PASSWORD) {
+    add(env.GMAIL_USER ? "GMAIL_APP_PASSWORD" : "GMAIL_USER", "is missing, so password reset emails can't be sent. Set both or neither.", false);
+  } else if (env.GMAIL_USER && production && !env.APP_URL && !env.VERCEL_PROJECT_PRODUCTION_URL) {
+    add("APP_URL", "is not set, so emailed links would point to localhost. Set it to the site's address, e.g. https://your-app.vercel.app.", false);
+  }
   return problems;
 }
 

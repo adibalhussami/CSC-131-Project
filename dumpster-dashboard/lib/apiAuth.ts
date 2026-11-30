@@ -18,7 +18,8 @@ function keyMatches(given: string, expected: string) {
   return timingSafeEqual(h(given), h(expected));
 }
 
-// `read`: any signed-in staff member or the API key. `write`: admins or the key.
+// Any signed-in staff member (employee or admin) or the API key can read and
+// write; `need` is kept so a future admin-only endpoint can check it.
 // Key auth is off unless ADMIN_API_KEY is set. Session writes are safe from
 // cross-site forms because the cookie is SameSite=Lax and write endpoints
 // only accept JSON bodies.
@@ -36,7 +37,6 @@ export async function apiAuth(req: Request, need: "read" | "write"): Promise<Res
   const s = await getSession();
   if (!s) return { error: apiError(401, "Sign in or send Authorization: Bearer <ADMIN_API_KEY>.") };
   if (!isStaff(s)) return { error: apiError(403, "Staff only.") };
-  if (need === "write" && s.role !== "ADMIN") return { error: apiError(403, "Admins only.") };
   return { actor: { kind: "session", username: s.username, role: s.role as "ADMIN" | "EMPLOYEE", uid: s.uid } };
 }
 
@@ -48,7 +48,6 @@ export function auditApi(actor: ApiActor, action: string, opts: Omit<AuditOption
   });
 }
 
-export const isAdminActor = (a: ApiActor) => a.kind === "key" || a.role === "ADMIN";
 
 // Parses a JSON object body, or returns a 400/415 response.
 export async function jsonBody(req: Request): Promise<{ body: Record<string, unknown>; error?: undefined } | { body?: undefined; error: NextResponse }> {

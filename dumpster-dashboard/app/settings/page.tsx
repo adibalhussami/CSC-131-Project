@@ -1,6 +1,7 @@
 import { getSession, isStaff } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import { changePassword } from "../actions";
+import { db } from "@/lib/db";
+import { changeMyEmail, changePassword } from "../actions";
 import Preferences from "./Preferences";
 import "./settings.css";
 
@@ -12,14 +13,20 @@ const PW_ERRORS: Record<string, string> = {
   short: "The new password must be at least 8 characters.",
   match: "The two new passwords don't match.",
 };
+const EMAIL_MESSAGES: Record<string, string> = {
+  invalid: "Enter a valid email address.",
+  current: "Your current password is wrong.",
+  taken: "Another account already uses that email.",
+};
 
 // Personal settings for anyone signed in (drivers too). Campus-wide setup is in
 // the Admin Panel (/admin).
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ pw?: string }> }) {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ pw?: string; em?: string }> }) {
   const session = await getSession();
   if (!session) redirect("/login");
   const sp = await searchParams;
   const staff = isStaff(session);
+  const email = staff ? (await db.user.findUnique({ where: { id: session.uid }, select: { email: true } }))?.email ?? null : null;
 
   return (
     <main className="settings-page">
@@ -37,9 +44,32 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <div><dt>Signed in as</dt><dd>{session.name ?? session.username}</dd></div>
             <div><dt>Username</dt><dd><code>{session.username}</code></dd></div>
             <div><dt>Role</dt><dd>{ROLE_LABEL[session.role]}</dd></div>
+            {staff && <div><dt>Email</dt><dd>{email ?? <span className="cell-none">None yet</span>}</dd></div>}
           </dl>
 
           {staff ? (
+            <>
+            {!email && (
+              <p className="banner banner-info">
+                <b>Add your email</b> so you can reset your password if you forget it. It&apos;s only used for account recovery.
+              </p>
+            )}
+            <details className="pw-details" open={!!sp.em || !email}>
+              <summary>{email ? "Change email" : "Add your email"}</summary>
+              {sp.em === "ok" && <p className="banner">Email saved.</p>}
+              {sp.em && EMAIL_MESSAGES[sp.em] && <p className="banner banner-error">{EMAIL_MESSAGES[sp.em]}</p>}
+              <form action={changeMyEmail} className="record-form">
+                <div>
+                  <label htmlFor="email">Email</label>
+                  <input id="email" name="email" type="email" autoComplete="email" maxLength={254} defaultValue={email ?? ""} required />
+                </div>
+                <div>
+                  <label htmlFor="email-current">Current password</label>
+                  <input id="email-current" name="current" type="password" autoComplete="current-password" required />
+                </div>
+                <button className="btn" type="submit">Save Email</button>
+              </form>
+            </details>
             <details className="pw-details" open={!!sp.pw}>
               <summary>Change password</summary>
               {sp.pw === "ok" && <p className="banner">Password changed.</p>}
@@ -60,6 +90,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <button className="btn" type="submit">Change Password</button>
               </form>
             </details>
+            </>
           ) : (
             <p className="settings-help">Your PIN is set by an admin. If you forget it, ask an admin for a new one.</p>
           )}

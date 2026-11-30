@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { getLocations } from "@/lib/buildings";
 import { db } from "@/lib/db";
 import { startOfToday } from "@/lib/tasks";
@@ -18,6 +19,8 @@ const ago = (d: Date) => {
 };
 
 export default async function AdminOverview() {
+  // The layout's check alone isn't enough: Next.js renders the page alongside the layout.
+  await requireAdmin();
   const today = startOfToday();
   const [locations, bins, demoBins, activeDrivers, inactiveDrivers, lockedDrivers, openTasks, overdueTasks, lastPickup, changes] = await Promise.all([
     getLocations(),

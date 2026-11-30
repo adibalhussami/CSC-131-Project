@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { clearData } from "../../actions";
 import Flash from "../Flash";
@@ -5,6 +6,8 @@ import Flash from "../Flash";
 export const metadata = { title: "Data · Admin Panel" };
 
 export default async function AdminDataPage({ searchParams }: { searchParams: Promise<{ error?: string; cleared?: string }> }) {
+  // The layout's check alone isn't enough: Next.js renders the page alongside the layout.
+  await requireAdmin();
   const sp = await searchParams;
   const [recordCount, demoRecordCount, binCount, demoBinCount] = await Promise.all([
     db.pickupRecord.count(),

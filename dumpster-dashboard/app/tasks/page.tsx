@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/auth";
+import { isStaff, requireUser } from "@/lib/auth";
 import { getBuildingNames } from "@/lib/buildings";
 import { db } from "@/lib/db";
 import type { SearchParams } from "@/lib/records";
@@ -85,10 +85,11 @@ function TaskForm({ task, buildings, assignees, returnTo, defaultDue }: {
 
 export default async function TasksPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const session = await requireUser();
-  const isAdmin = session.role === "ADMIN";
+  // Every staff member can manage tasks; only the Admin Panel is admin-only.
+  const canEdit = isStaff(session);
   const sp = await searchParams;
   const status = parseTaskStatus(one(sp.status));
-  const editId = isAdmin ? Number(one(sp.edit)) : NaN;
+  const editId = canEdit ? Number(one(sp.edit)) : NaN;
   const due = one(sp.due);
   const defaultDue = parseDay(due) ? due : undefined;
   const building = one(sp.building)?.slice(0, 120);
@@ -124,21 +125,21 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   };
   const returnTo = query({});
   const filtered = !!building || assignee !== undefined || !!source;
-  const error = isAdmin ? one(sp.taskError) : undefined;
-  const flag = isAdmin ? FLAGS[one(sp.task) ?? ""] : undefined;
+  const error = canEdit ? one(sp.taskError) : undefined;
+  const flag = canEdit ? FLAGS[one(sp.task) ?? ""] : undefined;
 
   return (
     <main>
       <h1 className="page-title">Tasks</h1>
       <p className="page-intro">
         Follow-ups for the waste team, like repairs, bin swaps or calls to the hauler. Tasks with a due date also
-        show on the <a href="/calendar">calendar</a>. Tasks marked <b>Auto</b> are created from what drivers report on pickups (maintenance issues, missed pickups, overflows, heavy contamination and problem comments); repeat reports update the same task. {isAdmin ? "Anyone on staff can mark a task done." : "Admins add and edit tasks; you can mark them done."}
+        show on the <a href="/calendar">calendar</a>. Tasks marked <b>Auto</b> are created from what drivers report on pickups (maintenance issues, missed pickups, overflows, heavy contamination and problem comments); repeat reports update the same task. Anyone on staff can add, edit and complete tasks.
       </p>
       <Flash message={flag} clear={["task"]} />
       <Flash message={error?.slice(0, 120)} tone="error" clear={["taskError"]} />
       <Flash message={scanned && scanned.length === 4 ? `Checked ${scanned[0]} pickups: ${scanned[1]} new task${scanned[1] === 1 ? "" : "s"}, ${scanned[2]} updated, ${scanned[3]} closed automatically.` : undefined} clear={["scanned"]} />
 
-      {isAdmin && (
+      {canEdit && (
         <form action={scanPickupsForTasks} className="card task-autoscan">
           <input type="hidden" name="returnTo" value={returnTo} />
           <div>
@@ -154,7 +155,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         </form>
       )}
 
-      {isAdmin && (editing
+      {canEdit && (editing
         ? <section className="card task-form-card"><h2>Edit Task</h2><TaskForm task={editing} buildings={buildings} assignees={assignees} returnTo={returnTo} /></section>
         : (
           <section className="card task-form-card">
@@ -240,7 +241,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                     </div>
                     {t.notes && <p className="task-notes">{t.notes}</p>}
                   </div>
-                  {isAdmin && (
+                  {canEdit && (
                     <div className="row-actions task-actions">
                       <a className="btn btn-secondary btn-small" href={`${returnTo}${returnTo.includes("?") ? "&" : "?"}edit=${t.id}`}>Edit</a>
                       <form action={deleteTask}>

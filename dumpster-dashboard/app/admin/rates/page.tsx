@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { getCostRates } from "@/lib/costs";
 import { WASTE_STREAMS } from "@/lib/records";
 import { updateCostRates } from "../../actions";
@@ -8,6 +9,8 @@ export const metadata = { title: "Cost Rates · Admin Panel" };
 const STREAM_LABEL: Record<string, string> = { LANDFILL: "Landfill", RECYCLING: "Recycling", ORGANICS: "Organics" };
 
 export default async function AdminRatesPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
+  // The layout's check alone isn't enough: Next.js renders the page alongside the layout.
+  await requireAdmin();
   const sp = await searchParams;
   const rates = await getCostRates();
   return (

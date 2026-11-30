@@ -144,12 +144,16 @@ const daysBetween = (a: string, b: string) => Math.round((parseDay(b)!.getTime()
 export type DatePreset = { id: string; label: string; long: string; from?: string; to?: string };
 
 export function datePresets(today = dayKey(new Date())): DatePreset[] {
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const lastMonthEnd = shiftDay(monthStart, -1);
   return [
     { id: "today", label: "Today", long: "Today", from: today, to: today },
-    { id: "7d", label: "7 days", long: "Last 7 days", from: shiftDay(today, -6), to: today },
-    { id: "30d", label: "30 days", long: "Last 30 days", from: shiftDay(today, -29), to: today },
-    { id: "90d", label: "90 days", long: "Last 90 days", from: shiftDay(today, -89), to: today },
-    { id: "ytd", label: "This year", long: "Year to date", from: `${today.slice(0, 4)}-01-01`, to: today },
+    { id: "7d", label: "Last 7 days", long: "Last 7 days", from: shiftDay(today, -6), to: today },
+    { id: "30d", label: "Last 30 days", long: "Last 30 days", from: shiftDay(today, -29), to: today },
+    { id: "90d", label: "Last 90 days", long: "Last 90 days", from: shiftDay(today, -89), to: today },
+    { id: "month", label: "This month", long: "This month", from: monthStart, to: today },
+    { id: "lastMonth", label: "Last month", long: "Last month", from: `${lastMonthEnd.slice(0, 7)}-01`, to: lastMonthEnd },
+    { id: "ytd", label: "This year", long: "This year", from: `${today.slice(0, 4)}-01-01`, to: today },
     { id: "all", label: "All time", long: "All time" },
   ];
 }
@@ -161,7 +165,11 @@ const keyDate = (key: string) => new Date(`${key}T12:00:00Z`);
 // "Last 30 days", "Nov 1 – Nov 29, 2026", "Since Oct 3, 2026" or "All time".
 export function describeRange(f: Pick<Filter, "from" | "to">, today = dayKey(new Date())) {
   const preset = datePresets(today).find(p => p.from === f.from && p.to === f.to);
-  if (preset) return preset.long;
+  return preset ? preset.long : rangeDates(f);
+}
+
+// The dates themselves, ignoring presets: "Oct 31 – Nov 29, 2026".
+export function rangeDates(f: Pick<Filter, "from" | "to">) {
   if (f.from && f.to) {
     if (f.from === f.to) return rangeDayYear.format(keyDate(f.from));
     const sameYear = f.from.slice(0, 4) === f.to.slice(0, 4);

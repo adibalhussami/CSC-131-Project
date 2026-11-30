@@ -91,3 +91,10 @@
     font-size: 0.8rem;
     margin: 6px 0 0;
 }
+
+.login-forgot {
+    display: block;
+    font-size: 0.85rem;
+    margin: 6px 0 2px;
+    text-align: right;
+}

@@ -1,4 +1,5 @@
 import { SignJWT, jwtVerify } from "jose";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { UserRole } from "@prisma/client";
@@ -33,21 +34,28 @@ export async function clearSession() {
   (await cookies()).delete(COOKIE);
 }
 
-export async function getSession(): Promise<Session | null> {
+async function readCookie(): Promise<Session | null> {
   const t = (await cookies()).get(COOKIE)?.value;
   if (!t) return null;
   try { return (await jwtVerify(t, key())).payload as unknown as Session; } catch { return null; }
 }
 
-export const isStaff = (s: Session | null) => s?.role === "ADMIN" || s?.role === "EMPLOYEE";
+// A session is only good while the account still exists, is active, has the
+// same role, and hasn't had its password/PIN reset since signing in (each of
+// those bumps sessionVersion). So deactivating, deleting, re-roling or
+// resetting someone signs them out on their next click. Cached per request.
+export const getSession = cache(async (): Promise<Session | null> => {
+  const s = await readCookie();
+  if (!s) return null;
+  const u = await db.user.findUnique({
+    where: s.uid ? { id: s.uid } : { username: s.username },
+    select: { id: true, username: true, active: true, role: true, sessionVersion: true },
+  });
+  if (!u || !u.active || u.role !== s.role || u.username !== s.username || u.sessionVersion !== (s.sv ?? 0)) return null;
+  return { ...s, uid: u.id };
+});
 
-// A driver's session is only good while their account is active and their PIN
-// hasn't been reset since they signed in.
-async function driverStillValid(s: Session) {
-  if (!s.uid) return false;
-  const u = await db.user.findUnique({ where: { id: s.uid }, select: { active: true, role: true, sessionVersion: true } });
-  return !!u && u.active && u.role === "DRIVER" && u.sessionVersion === (s.sv ?? 0);
-}
+export const isStaff = (s: Session | null) => s?.role === "ADMIN" || s?.role === "EMPLOYEE";
 
 // Dashboard, records, bins and cost pages: employees and admins only. Drivers
 // who wander here are sent back to the pickup form.
@@ -58,7 +66,8 @@ export async function requireUser() {
   return s;
 }
 
-// Bin registry management, settings, drivers and CSV import are admin-only.
+// The Admin Panel (buildings, bins, drivers, staff, rates, data, audit log) is
+// admin-only. Employees can use everything else.
 export async function requireAdmin() {
   const s = await requireUser();
   if (s.role !== "ADMIN") redirect("/");
@@ -70,7 +79,7 @@ export async function requireAdmin() {
 // back to `returnTo` (e.g. the scanned bin's link).
 export async function requireFieldUser(returnTo: string) {
   const s = await getSession();
-  if (s && (isStaff(s) || (s.role === "DRIVER" && (await driverStillValid(s))))) return s;
+  if (s && (isStaff(s) || s.role === "DRIVER")) return s;
   redirect(`/driver/login?next=${encodeURIComponent(returnTo)}`);
 }
 

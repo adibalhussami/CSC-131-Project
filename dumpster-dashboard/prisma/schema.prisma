@@ -47,8 +47,14 @@ model User {
   lockedUntil    DateTime?
   lastLoginAt    DateTime?
 
+  // Staff only: where password-reset and invite links are sent. Stored
+  // lowercase. Optional in the database because older accounts don't have one
+  // yet; the Admin Panel requires it for new staff.
+  email String? @unique
+
   pickups       PickupRecord[]
   tasksAssigned Task[]         @relation("TaskAssignee")
+  resetTokens   PasswordResetToken[]
 
   @@map("app_user")
 }
@@ -215,6 +221,28 @@ model Task {
 
 // Who did what, for security review: sign-ins (and failures), password
 // changes and API writes. Append-only; written by lib/audit.ts.
+// One-time links for "Forgot password?" (purpose RESET) and new-staff invites
+// (purpose INVITE). Only a SHA-256 hash of the token is stored, so a database
+// leak can't be turned into working links.
+model PasswordResetToken {
+  id        Int          @id @default(autoincrement())
+  userId    Int
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String       @unique
+  purpose   TokenPurpose
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime     @default(now())
+
+  @@index([userId])
+  @@map("password_reset_token")
+}
+
+enum TokenPurpose {
+  RESET
+  INVITE
+}
+
 model AuditLog {
   id        Int      @id @default(autoincrement())
   at        DateTime @default(now())

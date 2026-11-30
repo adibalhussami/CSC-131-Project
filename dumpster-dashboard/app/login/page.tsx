@@ -14,7 +14,7 @@ const lockedMessage = (mins?: string) => {
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; logout?: string; mins?: string }> }) {
   const sp = await searchParams;
   const error = sp.error === "locked" ? lockedMessage(sp.mins)
-    : sp.error ? "That username and password don't match. Passwords are case-sensitive." : null;
+    : sp.error ? "That username (or email) and password don't match. Passwords are case-sensitive." : null;
   return (
     <main className="login-panel">
       <div className="login-brand">
@@ -25,11 +25,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       {error && <p className="login-message" role="alert">{error}</p>}
       {sp.logout && !error && <p className="login-note" role="status">You&apos;ve been signed out.</p>}
       <form action={login}>
-        <label htmlFor="username">Username</label>
+        <label htmlFor="username">Username or email</label>
         <input id="username" name="username" type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off"
           spellCheck={false} required autoFocus aria-invalid={!!sp.error || undefined} />
         <label htmlFor="password">Password</label>
         <SecretInput id="password" name="password" label="password" autoComplete="current-password" required />
+        <a className="login-forgot" href="/forgot-password">Forgot password?</a>
         <SubmitButton pendingText="Signing in…">Sign in</SubmitButton>
       </form>
       <p className="login-switch">Driver? <a href="/driver/login">Sign in with your PIN</a></p>

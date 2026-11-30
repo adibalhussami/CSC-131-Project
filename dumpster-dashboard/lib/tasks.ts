@@ -12,7 +12,8 @@ export const taskInclude = { assignee: { select: assigneeSelect } } satisfies Pr
 export type TaskWithAssignee = Prisma.TaskGetPayload<{ include: typeof taskInclude }>;
 type Assignee = { username: string; displayName: string | null; role: UserRole };
 
-export const assigneeName = (u: Assignee) => (u.role === "DRIVER" ? u.displayName ?? u.username : u.username);
+// Staff added on the Admin Panel have a full name too; older staff accounts only have a username.
+export const assigneeName = (u: Assignee) => u.displayName?.trim() || u.username;
 
 export const startOfToday = () => parseDay(dayKey(new Date()))!;
 
